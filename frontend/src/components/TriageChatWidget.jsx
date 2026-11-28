@@ -6,6 +6,7 @@
 import { useState, useRef, useEffect, useCallback } from 'react';
 import { searchTriage } from '../services/triageService';
 import { getToken, getPacienteLogado } from '../services/crudPaciente.js';
+import TriageProfessionalModal from './TriageProfessionalModal.jsx';
 import './TriageChatWidget.css';
 
 function TriageChatWidget() {
@@ -119,7 +120,7 @@ function TriageChatWidget() {
         let text = `Encontrei ${total} profissional${total !== 1 ? 'is' : ''} compatível${total !== 1 ? 'eis' : ''}. `;
 
         if (backendLoggedIn && pacienteLogado) {
-          text += 'Aqui estão as melhores opções para você:';
+          text += `Mostrando as ${topMatches.length} melhores opções para você:`;
         } else {
           text +=
             'Para ver os detalhes e contatos desses profissionais, você precisa fazer login ou criar uma conta.';
@@ -397,6 +398,8 @@ function WidgetMessage({ message, onLoginClick, onNewSearch, isLoggedIn }) {
   const { role, content, timestamp, matches, action } = message;
   const isUser = role === 'user';
 
+  const [selectedProfessional, setSelectedProfessional] = useState(null);
+
   const timeStr = new Date(timestamp).toLocaleTimeString('pt-BR', {
     hour: '2-digit',
     minute: '2-digit',
@@ -416,105 +419,139 @@ function WidgetMessage({ message, onLoginClick, onNewSearch, isLoggedIn }) {
 
   const getInicial = (nome) => (nome ? nome.charAt(0).toUpperCase() : '?');
 
+  // Score label qualitativo em vez de porcentagem bruta
+  const getScoreLabel = (score) => {
+    if (score === undefined || score === null) return 'Compatível';
+    const s = typeof score === 'number' ? score : parseFloat(score);
+    if (s >= 0.7) return 'Alta compatibilidade';
+    if (s >= 0.4) return 'Boa compatibilidade';
+    if (s >= 0.2) return 'Compatibilidade moderada';
+    return 'Baixa compatibilidade';
+  };
+
+  const getScoreClass = (score) => {
+    if (score === undefined || score === null) return 'widget-score-medium';
+    const s = typeof score === 'number' ? score : parseFloat(score);
+    if (s >= 0.7) return 'widget-score-high';
+    if (s >= 0.4) return 'widget-score-medium';
+    if (s >= 0.2) return 'widget-score-low';
+    return 'widget-score-very-low';
+  };
+
   return (
-    <div className={`widget-message ${isUser ? 'user' : 'assistant'}`}>
-      <div className="widget-message-bubble">
-        <div className="widget-message-content">{content}</div>
+    <>
+      <div className={`widget-message ${isUser ? 'user' : 'assistant'}`}>
+        <div className="widget-message-bubble">
+          <div className="widget-message-content">{content}</div>
 
-        {matches && matches.length > 0 && (
-          <div className="widget-matches-section">
-            <div className="widget-matches-header">
-              <span className="widget-matches-label">
-                {action === 'require_login'
-                  ? `Profissionais encontrados (login para detalhes):`
-                  : `Profissionais compatíveis:`}
-              </span>
-              <span className="widget-matches-count">
-                {matches.length} resultado{matches.length !== 1 ? 's' : ''}
-              </span>
-            </div>
+          {matches && matches.length > 0 && (
+            <div className="widget-matches-section">
+              <div className="widget-matches-header">
+                <span className="widget-matches-label">
+                  {action === 'require_login'
+                    ? `Profissionais encontrados (login para detalhes):`
+                    : `Profissionais compatíveis:`}
+                </span>
+                <span className="widget-matches-count">
+                  {matches.length} resultado{matches.length !== 1 ? 's' : ''}
+                </span>
+              </div>
 
-            <div className="widget-matches-list">
-              {matches.map((prof) => (
-                <article key={prof.profissionalId || prof.id} className="widget-match-card">
-                  <div className="widget-match-avatar" aria-hidden="true">
-                    {getInicial(prof.profissional?.nome || prof.nome)}
-                  </div>
-                  <div className="widget-match-info">
-                    <div className="widget-match-header">
-                      <h4 className="widget-match-nome">{prof.profissional?.nome || prof.nome}</h4>
-                      {(prof.profissional?.validado === false || prof.validado === false) && (
-                        <span className="widget-match-badge-nao-validado">Não validado</span>
-                      )}
-                    </div>
-                    <span className="widget-match-crp">
-                      CRP: {prof.profissional?.crp || prof.crp}
-                    </span>
-                    <div className="widget-match-meta">
-                      <span
-                        className={`widget-match-modalidade ${getModalidadeClass(prof.profissional?.modalidade || prof.modalidade)}`}
-                      >
-                        {formatModalidade(prof.profissional?.modalidade || prof.modalidade)}
-                      </span>
-                      {(prof.profissional?.abordagem || prof.abordagem) && (
-                        <span className="widget-match-abordagem">
-                          {(prof.profissional?.abordagem || prof.abordagem).replace('_', ' ')}
-                        </span>
-                      )}
-                    </div>
-                    <p className="widget-match-especialidades">
-                      <strong>Esp.:</strong>{' '}
-                      {prof.profissional?.especialidades?.join?.(', ') ||
-                        prof.especialidades ||
-                        'Não informadas'}
-                    </p>
-                    {action !== 'require_login' && isLoggedIn && (
-                      <div className="widget-match-contato">
-                        <p>
-                          <strong>E-mail:</strong>{' '}
-                          {prof.profissional?.contato || 'Disponível no painel'}
-                        </p>
-                        <p>
-                          <strong>Telefone:</strong>{' '}
-                          {prof.profissional?.numero || 'Disponível no painel'}
-                        </p>
+              <div className="widget-matches-list">
+                {matches.map((prof) => {
+                  const score = prof.score !== undefined ? prof.score : 0;
+                  const profData = prof.profissional || prof;
+                  return (
+                    <article
+                      key={profData.id || prof.profissionalId || prof.id}
+                      className="widget-match-card"
+                      onClick={() => setSelectedProfessional(prof)}
+                      role="button"
+                      tabIndex={0}
+                      onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setSelectedProfessional(prof); } }}
+                      aria-label={`Ver detalhes de ${profData.nome}`}
+                    >
+                      <div className="widget-match-avatar" aria-hidden="true">
+                        {getInicial(profData.nome)}
                       </div>
-                    )}
-                  </div>
-                  <div className="widget-match-score">
-                    <span className="widget-score-value">{(prof.score * 100).toFixed(0)}%</span>
-                  </div>
-                </article>
-              ))}
+                      <div className="widget-match-info">
+                        <div className="widget-match-header">
+                          <h4 className="widget-match-nome">{profData.nome}</h4>
+                          {profData.validado === false && (
+                            <span className="widget-match-badge-nao-validado">Não validado</span>
+                          )}
+                        </div>
+                        <span className="widget-match-crp">CRP: {profData.crp}</span>
+                        <div className="widget-match-meta">
+                          <span
+                            className={`widget-match-modalidade ${getModalidadeClass(profData.modalidade)}`}
+                          >
+                            {formatModalidade(profData.modalidade)}
+                          </span>
+                          {profData.abordagem && (
+                            <span className="widget-match-abordagem">
+                              {profData.abordagem.replace('_', ' ')}
+                            </span>
+                          )}
+                        </div>
+                        <p className="widget-match-especialidades">
+                          <strong>Esp.:</strong>{' '}
+                          {profData.especialidades?.join?.(', ') || profData.especialidades || 'Não informadas'}
+                        </p>
+                        {action !== 'require_login' && isLoggedIn && (
+                          <div className="widget-match-contato">
+                            <p><strong>E-mail:</strong> {profData.contato || 'Disponível no painel'}</p>
+                            <p><strong>Telefone:</strong> {profData.numero || 'Disponível no painel'}</p>
+                          </div>
+                        )}
+                      </div>
+                      <div className="widget-match-score">
+                        <span className={`widget-score-label ${getScoreClass(score)}`}>
+                          {getScoreLabel(score)}
+                        </span>
+                      </div>
+                    </article>
+                  );
+                })}
+              </div>
+
+              {action === 'require_login' && (
+                <div className="widget-matches-action">
+                  <p className="widget-action-text">
+                    Faça login ou crie uma conta para ver os contatos completos e agendar.
+                  </p>
+                  <button className="widget-btn-login" onClick={onLoginClick}>
+                    Fazer Login / Criar Conta
+                  </button>
+                </div>
+              )}
+
+              {action === 'show_matches' && (
+                <div className="widget-matches-action">
+                  <p className="widget-action-text">
+                    Entre em contato diretamente com o profissional de sua preferência.
+                  </p>
+                  <button className="widget-btn-new-search" onClick={onNewSearch}>
+                    Nova Busca
+                  </button>
+                </div>
+              )}
             </div>
+          )}
 
-            {action === 'require_login' && (
-              <div className="widget-matches-action">
-                <p className="widget-action-text">
-                  Faça login ou crie uma conta para ver os contatos completos e agendar.
-                </p>
-                <button className="widget-btn-login" onClick={onLoginClick}>
-                  Fazer Login / Criar Conta
-                </button>
-              </div>
-            )}
-
-            {action === 'show_matches' && (
-              <div className="widget-matches-action">
-                <p className="widget-action-text">
-                  Entre em contato diretamente com o profissional de sua preferência.
-                </p>
-                <button className="widget-btn-new-search" onClick={onNewSearch}>
-                  Nova Busca
-                </button>
-              </div>
-            )}
-          </div>
-        )}
-
-        <div className="widget-message-time">{timeStr}</div>
+          <div className="widget-message-time">{timeStr}</div>
+        </div>
       </div>
-    </div>
+
+      {/* Modal de detalhes do profissional */}
+      <TriageProfessionalModal
+        professional={selectedProfessional}
+        isOpen={!!selectedProfessional}
+        onClose={() => setSelectedProfessional(null)}
+        isLoggedIn={isLoggedIn && action !== 'require_login'}
+        onViewSlots={() => {}}
+      />
+    </>
   );
 }
 

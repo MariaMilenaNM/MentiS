@@ -32,7 +32,7 @@ Você atua como o especialista focado no Frontend. Sempre que receber uma tarefa
 ## 📁 Estrutura
 
 ```
-frontReact/
+frontend/
 ├── src/
 │   ├── pages/                    # Páginas/Rotas principais
 │   │   ├── LandingPage/          # Página pública (index.jsx)
@@ -160,7 +160,7 @@ Painel/index.jsx → usePainel.js → carrega perfil + profissionais
 ## 🚀 Comandos Frequentes
 
 ```bash
-cd frontReact
+cd frontend
 npm install                 # Instalar dependências
 npm run dev                 # Dev server (porta 5173 default)
 npm run build               # Build produção (output em /dist)

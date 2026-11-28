@@ -14,9 +14,9 @@ Você atua como o Arquiteto Principal e Coordenador. Sempre que receber uma tare
    - **Backend (Rotas, Node, APIs):** Leia `backend/.claude/agents/node-specialist.md`, `backend/.claude/agents/api-designer.md` ou `backend/.claude/agents/backend-developer.md`.
    - **Backend (Banco de Dados/Prisma):** Leia `backend/.claude/agents/database-optimizer.md`.
    - **Backend (IA/LangChain):** Leia `backend/.claude/agents/ai-engineer.md` ou `backend/.claude/agents/llm-architect.md`.
-   - **Frontend (React/Componentes):** Leia `frontReact/.claude/agents/react-specialist.md` ou `frontReact/.claude/agents/frontend-developer.md`.
-   - **Frontend (UI/Acessibilidade):** Leia `frontReact/.claude/agents/ui-designer.md` e `frontReact/.claude/agents/accessibility-tester.md`.
-   - **Frontend (Testes):** Leia `frontReact/.claude/agents/test-automator.md`.
+   - **Frontend (React/Componentes):** Leia `frontend/.claude/agents/react-specialist.md` ou `frontend/.claude/agents/frontend-developer.md`.
+   - **Frontend (UI/Acessibilidade):** Leia `frontend/.claude/agents/ui-designer.md` e `frontend/.claude/agents/accessibility-tester.md`.
+   - **Frontend (Testes):** Leia `frontend/.claude/agents/test-automator.md`.
 3. **Execute:** Incorpore as regras que você acabou de ler e gere a solução completa.
 4. **Revise (Code Review OBRIGATÓRIO):** ANTES de dar a tarefa como concluída, assuma a persona do revisor lendo o arquivo `.claude/agents/code-reviewer.md` (na raiz). Faça uma autocrítica rigorosa do código que você acabou de gerar. Se encontrar problemas de performance, segurança ou desvio dos padrões (arquitetura, imports, tratamento de erros), corrija-os internamente antes de me apresentar o resultado final.
 
@@ -27,9 +27,9 @@ Você atua como o Arquiteto Principal e Coordenador. Sempre que receber uma tare
 O projeto MentiS é dividido em duas partes principais:
 
 - `/backend`: API REST (Node.js, Express, Prisma, SQLite)
-- `/frontReact`: Aplicação Web (React, Vite)
+- `/frontend`: Aplicação Web (React, Vite)
 
-**Sempre leia o `CLAUDE.md` da pasta específica (`backend/` ou `frontReact/`) antes de trabalhar nela.**
+**Sempre leia o `CLAUDE.md` da pasta específica (`backend/` ou `frontend/`) antes de trabalhar nela.**
 
 ---
 
@@ -80,7 +80,7 @@ MentiS/
 │   ├── crudnode/                ← Rotas/Controladores
 │   ├── repository/              ← Camada de dados (Prisma)
 │   └── prisma/                  ← Schema + migrations
-└── frontReact/
+└── frontend/
     ├── CLAUDE.md                ← Regras específicas do frontend
     ├── src/
     │   ├── pages/               ← LandingPage, Paciente, Painel, Profissional
@@ -118,7 +118,7 @@ npx prisma studio
 ### Frontend
 
 ```bash
-cd frontReact
+cd frontend
 npm install
 npm run dev            # Starts on http://localhost:5173 (default)
 npm run build
@@ -133,4 +133,4 @@ npm run preview
 - Backend API base URL: `import.meta.env.VITE_API_URL` (frontend) / `process.env.PORT || 5000` (backend)
 - Database file: `backend/prisma/dev.db` (gitignored)
 - Frontend expects backend running on port 5000
-- Environment files: `backend/.env` (JWT_SECRET, PORT, NODE_ENV) and `frontReact/.env` (VITE_API_URL)
+- Environment files: `backend/.env` (JWT_SECRET, PORT, NODE_ENV) and `frontend/.env` (VITE_API_URL)

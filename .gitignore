@@ -53,7 +53,7 @@ node_modules/
 
 /generated/prisma
 
-#frontReact:
+#frontend:
 
 # Logs
 logs
