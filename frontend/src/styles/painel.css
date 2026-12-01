@@ -485,11 +485,13 @@
   left: 0;
   right: 0;
   bottom: 0;
-  background: rgba(0, 0, 0, 0.5);
+  background: rgba(10, 11, 38, 0.15);
+  backdrop-filter: blur(3px);
+  -webkit-backdrop-filter: blur(3px);
   display: flex;
   align-items: center;
   justify-content: center;
-  z-index: 1000;
+  z-index: 1100;
   padding: 20px;
   animation: fadeIn 0.2s ease;
 }
@@ -510,8 +512,10 @@
   max-width: 480px;
   max-height: 90vh;
   overflow-y: auto;
-  box-shadow: 0 20px 40px rgba(0, 0, 0, 0.2);
+  box-shadow: 0 20px 40px rgba(10, 11, 38, 0.25), 0 0 0 1px rgba(255, 255, 255, 0.8);
   animation: slideUp 0.3s ease;
+  position: relative;
+  z-index: 1101;
 }
 
 @keyframes slideUp {
@@ -642,7 +646,7 @@
 
 .btn-confirmar-modal {
   background: #0a0b26;
-  color: white.;
+  color: white;
 }
 
 .btn-confirmar-modal:hover:not(:disabled) {
