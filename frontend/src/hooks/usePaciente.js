@@ -17,6 +17,11 @@ export function usePaciente() {
   const [cadSenhaConf, setCadSenhaConf] = useState('');
   const [cadAceite, setCadAceite] = useState(false);
   const [cadErro, setCadErro] = useState('');
+  // Novos campos
+  const [cadDataNasc, setCadDataNasc] = useState('');
+  const [cadTelefone, setCadTelefone] = useState('');
+  const [cadCidade, setCadCidade] = useState('');
+  const [cadEstado, setCadEstado] = useState('');
 
   // Toast/success message não-bloqueante
   const [sucessoMsg, setSucessoMsg] = useState('');
@@ -24,6 +29,20 @@ export function usePaciente() {
   const validarEmail = (email) => {
     const re = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
     return re.test(email);
+  };
+
+  const validarTelefone = (telefone) => {
+    const re = /^\(?\d{2}\)?\s?\d{4,5}-?\d{4}$/;
+    return re.test(telefone.replace(/\s/g, ''));
+  };
+
+  const validarDataNasc = (data) => {
+    if (!data) return false;
+    const re = /^\d{4}-\d{2}-\d{2}$/;
+    if (!re.test(data)) return false;
+    const date = new Date(data);
+    const hoje = new Date();
+    return date <= hoje && date.getFullYear() >= 1900;
   };
 
   const handleLogin = async () => {
@@ -54,8 +73,8 @@ export function usePaciente() {
     setCadErro('');
     setSucessoMsg('');
 
-    if (!cadNome.trim() || !cadEmail || !cadSenha) {
-      setCadErro('Preencha todos os campos!');
+    if (!cadNome.trim() || !cadEmail || !cadSenha || !cadDataNasc || !cadTelefone || !cadCidade || !cadEstado) {
+      setCadErro('Preencha todos os campos obrigatórios!');
       return;
     }
 
@@ -74,6 +93,26 @@ export function usePaciente() {
       return;
     }
 
+    if (!validarDataNasc(cadDataNasc)) {
+      setCadErro('Data de nascimento inválida. Use o formato YYYY-MM-DD.');
+      return;
+    }
+
+    if (!validarTelefone(cadTelefone)) {
+      setCadErro('Telefone inválido. Use o formato (DD) 9XXXX-XXXX.');
+      return;
+    }
+
+    if (cadCidade.trim().length < 2) {
+      setCadErro('Cidade inválida.');
+      return;
+    }
+
+    if (cadEstado.trim().length !== 2) {
+      setCadErro('Estado deve ter 2 letras (ex: SP).');
+      return;
+    }
+
     if (!cadAceite) {
       setCadErro('É necessário aceitar os termos da LGPD para criar a conta.');
       return;
@@ -84,6 +123,10 @@ export function usePaciente() {
       email: cadEmail,
       senha: cadSenha,
       aceiteLGPD: cadAceite,
+      dataNasc: cadDataNasc,
+      telefone: cadTelefone,
+      cidade: cadCidade,
+      estado: cadEstado.toUpperCase(),
     });
 
     if (resultado.status === 'duplicado') {
@@ -105,6 +148,10 @@ export function usePaciente() {
     setCadSenha('');
     setCadSenhaConf('');
     setCadAceite(false);
+    setCadDataNasc('');
+    setCadTelefone('');
+    setCadCidade('');
+    setCadEstado('');
   };
 
   const limparSucessoMsg = () => setSucessoMsg('');
@@ -130,6 +177,15 @@ export function usePaciente() {
     cadErro,
     sucessoMsg,
     limparSucessoMsg,
+    // Novos campos
+    cadDataNasc,
+    setCadDataNasc,
+    cadTelefone,
+    setCadTelefone,
+    cadCidade,
+    setCadCidade,
+    cadEstado,
+    setCadEstado,
     handleLogin,
     handleCadastro,
   };

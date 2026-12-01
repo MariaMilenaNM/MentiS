@@ -307,6 +307,22 @@ td {
   box-shadow: 0 0 0 3px rgba(198, 50, 45, 0.2);
 }
 
+/* Grupo de campos lado a lado (Cidade/Estado) */
+.campo-grupo {
+  display: flex;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.campo-grupo .campo {
+  flex: 1;
+  margin-bottom: 0;
+}
+
+.campo-estado {
+  max-width: 100px;
+}
+
 fieldset.campo {
   border: 1.5px solid #dde1ea;
   border-radius: 8px;
@@ -321,4 +337,16 @@ fieldset.campo legend {
   padding: 0 8px;
   text-transform: uppercase;
   letter-spacing: 0.5px;
+}
+
+/* Responsivo para campo-grupo */
+@media (max-width: 480px) {
+  .campo-grupo {
+    flex-direction: column;
+    gap: 14px;
+  }
+
+  .campo-estado {
+    max-width: 100%;
+  }
 }
