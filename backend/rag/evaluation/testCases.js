@@ -9,8 +9,10 @@
  * - NDCG@3: Normalized Discounted Cumulative Gain no top-3
  */
 
-// Detectar se está usando mock embeddings (sem OPENAI_API_KEY)
-const isMockEmbeddings = !process.env.OPENAI_API_KEY;
+// Detectar se está usando mock embeddings (sem NVIDIA_NIM_API_KEY + EMBEDDING_MODEL ou OPENAI_API_KEY)
+const hasRealEmbeddings = process.env.NVIDIA_NIM_API_KEY && process.env.NVIDIA_NIM_EMBEDDING_MODEL
+  || process.env.OPENAI_API_KEY;
+const isMockEmbeddings = !hasRealEmbeddings;
 
 // Thresholds ajustados para mock embeddings (scores ~0.01-0.05)
 const MOCK_MIN_SIMILARITY = 0.01;

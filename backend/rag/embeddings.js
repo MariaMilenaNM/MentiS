@@ -186,12 +186,29 @@ function generateKeywordBasedEmbedding(text, dimensions = KEYWORD_CATEGORIES.len
 
 /**
  * Cria instância de embeddings baseada na configuração
+ * Suporta NVIDIA NIM (se disponibilizar embeddings), OpenAI, ou mock
  * @returns {OpenAIEmbeddings|Object} Instância de embeddings
  */
 export function createEmbeddings() {
-  // Verificar se tem chave OpenAI
-  const openaiApiKey = process.env.OPENAI_API_KEY;
+  // 1. Tentar NVIDIA NIM Embeddings (se modelo de embedding estiver configurado)
+  const nimApiKey = process.env.NVIDIA_NIM_API_KEY;
+  const nimBaseUrl = process.env.NVIDIA_NIM_BASE_URL || 'https://integrate.api.nvidia.com/v1';
+  const nimEmbeddingModel = process.env.NVIDIA_NIM_EMBEDDING_MODEL;
 
+  if (nimApiKey && nimEmbeddingModel) {
+    logger.info(`Usando NVIDIA NIM Embeddings - ${nimEmbeddingModel}`);
+    return new OpenAIEmbeddings({
+      modelName: nimEmbeddingModel,
+      openAIApiKey: nimApiKey,
+      configuration: {
+        baseURL: nimBaseUrl,
+      },
+      dimensions: 1536, // Ajustar conforme modelo usado
+    });
+  }
+
+  // 2. Fallback: OpenAI Embeddings (compatibilidade)
+  const openaiApiKey = process.env.OPENAI_API_KEY;
   if (openaiApiKey) {
     logger.info('Usando OpenAI Embeddings (text-embedding-3-small)');
     return new OpenAIEmbeddings({
@@ -201,9 +218,9 @@ export function createEmbeddings() {
     });
   }
 
-  // Fallback: embedding mock baseado em palavras-chave para desenvolvimento/teste
+  // 3. Fallback final: embedding mock baseado em palavras-chave para desenvolvimento/teste
   logger.warn(
-    'OPENAI_API_KEY não configurada - usando embeddings mock baseados em palavras-chave (apenas desenvolvimento)'
+    'Nenhuma API de embeddings configurada - usando embeddings mock baseados em palavras-chave (apenas desenvolvimento)'
   );
 
   return {

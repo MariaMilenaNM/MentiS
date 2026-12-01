@@ -112,6 +112,7 @@ routes.post(
       });
 
       return res.status(200).json({
+        success: true,
         conversaId: finalConversaId,
         resposta: resultado.resposta,
         triagem: resultado.triagem,

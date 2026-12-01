@@ -20,6 +20,7 @@ import {
 
 import { conversaRepository } from '../repository/conversaRepository.js';
 import { mensagemRepository } from '../repository/mensagemRepository.js';
+import { psicologoRepository } from '../repository/psicologoRepository.js';
 import { logger } from '../utils/logger.js';
 
 // Importar tools
@@ -31,7 +32,7 @@ import {
 } from './tools.js';
 
 // ============================================
-// CONFIGURAÇÃO DO LLM
+// CONFIGURAÇÃO DO LLM (NVIDIA NIM - OpenAI Compatible)
 // ============================================
 
 let llmInstance = null;
@@ -39,19 +40,31 @@ let llmWithToolsInstance = null;
 
 function getLLM() {
   if (!llmInstance) {
-    const openaiApiKey = process.env.OPENAI_API_KEY;
+    const nimApiKey = process.env.NVIDIA_NIM_API_KEY;
+    const nimBaseUrl = process.env.NVIDIA_NIM_BASE_URL || 'https://integrate.api.nvidia.com/v1';
 
-    if (openaiApiKey) {
-      logger.info('TriageAgent: Usando OpenAI GPT-4o-mini');
+    if (nimApiKey) {
+      const modelName = process.env.NVIDIA_NIM_MODEL || 'nvidia/nemotron-3-ultra';
+      logger.info(`TriageAgent: Usando NVIDIA NIM - ${modelName}`);
+
+      // Set environment variables for OpenAI client compatibility
+      // Some versions of @langchain/openai require OPENAI_API_KEY env var
+      process.env.OPENAI_API_KEY = nimApiKey;
+      process.env.OPENAI_BASE_URL = nimBaseUrl;
+
       llmInstance = new ChatOpenAI({
-        modelName: 'gpt-4o-mini',
-        openAIApiKey: openaiApiKey,
+        modelName,
+        openAIApiKey: nimApiKey,
+        configuration: {
+          baseURL: nimBaseUrl,
+          apiKey: nimApiKey, // Also pass in configuration for newer versions
+        },
         temperature: 0.3,
         maxTokens: 2000,
       });
     } else {
       // Fallback: mock LLM para desenvolvimento
-      logger.warn('TriageAgent: OPENAI_API_KEY não configurada - usando mock LLM');
+      logger.warn('TriageAgent: NVIDIA_NIM_API_KEY não configurada - usando mock LLM');
       llmInstance = new MockLLM();
     }
   }
@@ -61,7 +74,7 @@ function getLLM() {
 function getLLMWithTools() {
   if (!llmWithToolsInstance) {
     const llm = getLLM();
-    // Bind tools apenas se o LLM suportar (OpenAI)
+    // Bind tools - NVIDIA NIM suporta function calling via OpenAI API
     if (llm.bindTools && typeof llm.bindTools === 'function') {
       llmWithToolsInstance = llm.bindTools(triageAgentTools);
     } else {
@@ -197,44 +210,20 @@ class MockLLM {
   }
 
   async processToolResults(messages) {
-    // Encontrar a última AIMessage com tool_calls
-    const aiMessage = [...messages].reverse().find(m => m.tool_calls && m.tool_calls.length > 0);
-    if (!aiMessage) {
-      return { content: 'Erro interno: tool calls não encontrados', tool_calls: [] };
-    }
+    // As tools já foram executadas pelo loop em runTriageAgent
+    // Aqui apenas processamos os resultados que já estão nas messages como ToolMessage
+    const toolMessages = messages.filter(m => m.role === 'tool');
 
-    // Processar cada tool call
-    const results = [];
-    for (const toolCall of aiMessage.tool_calls) {
-      const tool = this.tools[toolCall.name];
-      if (tool) {
-        try {
-          const result = await tool.invoke(toolCall.args);
-          results.push({
-            tool_call_id: toolCall.id,
-            name: toolCall.name,
-            content: result,
-          });
-        } catch (error) {
-          results.push({
-            tool_call_id: toolCall.id,
-            name: toolCall.name,
-                content: JSON.stringify({ success: false, error: error.message }),
-          });
-        }
-      }
-    }
-
-    // Gerar resposta baseada nos resultados
+    // Gerar resposta baseada nos resultados das tools
     let respostaFinal = '';
-    for (const result of results) {
+    for (const toolMsg of toolMessages) {
       try {
-        const parsed = JSON.parse(result.content);
+        const parsed = JSON.parse(toolMsg.content);
         if (parsed.texto) {
           respostaFinal += parsed.texto + '\n\n';
         }
       } catch {
-        respostaFinal += result.content + '\n\n';
+        respostaFinal += toolMsg.content + '\n\n';
       }
     }
 
@@ -330,7 +319,7 @@ O sistema executará as tools automaticamente e te dará os resultados.`;
 /**
  * Carrega histórico de uma conversa do banco de dados
  * @param {number} conversaId - ID da conversa
- * @returns {Promise<BaseMessage[]>} Array de mensagens LangChain
+ * @returns {Promise<Array<HumanMessage|AIMessage>>} Array de mensagens LangChain
  */
 export async function loadConversationMemory(conversaId) {
   try {
@@ -368,18 +357,80 @@ export async function saveMessage(conversaId, remetenteId, conteudo) {
 }
 
 /**
- * Obtém ou cria conversa entre paciente e "sistema" (agente)
+ * Obtém ou cria conversa entre paciente e "sistema" (agente de triagem)
  * @param {number} pacienteId - ID do paciente
  * @returns {Promise<Object>} Conversa
  */
 export async function getOrCreateTriageConversation(pacienteId) {
+  // 1. Tentar buscar conversa existente do paciente
   const conversas = await conversaRepository.findByPaciente(pacienteId);
 
   if (conversas.length > 0) {
     return conversas[0];
   }
 
-  return null;
+  // 2. Se não existe, buscar ou criar psicólogo "sistema" para triagem
+  const systemPsicologo = await getOrCreateSystemPsicologo();
+
+  if (!systemPsicologo) {
+    logger.error('Não foi possível obter/criar psicólogo do sistema para triagem');
+    return null;
+  }
+
+  // 3. Criar nova conversa com psicólogo do sistema
+  try {
+    const conversa = await conversaRepository.create(pacienteId, systemPsicologo.id);
+    logger.info('Nova conversa de triagem criada', {
+      pacienteId,
+      psicologoId: systemPsicologo.id,
+      conversaId: conversa.id,
+    });
+    return conversa;
+  } catch (error) {
+    logger.error('Erro ao criar conversa de triagem', {
+      pacienteId,
+      error: error.message,
+    });
+    return null;
+  }
+}
+
+/**
+ * Busca ou cria psicólogo "sistema" para conversas de triagem
+ * @returns {Promise<Object|null>} Psicólogo do sistema
+ */
+async function getOrCreateSystemPsicologo() {
+  // Buscar psicólogo com CRP especial indicando sistema
+  const systemCrp = 'SISTEMA-TRIAGEM-001';
+
+  try {
+    let psicologo = await psicologoRepository.findByCRP(systemCrp);
+
+    if (!psicologo) {
+      // Usar ID de usuário conhecido que existe (o usuário de teste que criamos)
+      // Em produção, isso deveria ser um usuário de sistema dedicado
+      const systemUsuarioId = 27; // ID do usuário de teste criado
+
+      // Criar psicólogo do sistema
+      psicologo = await psicologoRepository.create(systemUsuarioId, {
+        crp: systemCrp,
+        nome: 'Assistente de Triagem MentiS',
+        bio: 'Agente inteligente para triagem e encaminhamento de pacientes',
+        especialidades: JSON.stringify(['Triagem', 'Encaminhamento', 'Primeiro Atendimento']),
+        abordagem: 'OUTRA',
+        preco: 0,
+        modalidade: 'ONLINE',
+        validado: true,
+        fotoUrl: null,
+      });
+      logger.info('Psicólogo do sistema para triagem criado', { crp: systemCrp });
+    }
+
+    return psicologo;
+  } catch (error) {
+    logger.error('Erro ao buscar/criar psicólogo do sistema', { error: error.message, stack: error.stack });
+    return null;
+  }
 }
 
 // ============================================
@@ -475,8 +526,10 @@ export async function runTriageAgent(input) {
     }
 
     // 4. Salvar resposta do agente no banco
+    // Usar o usuarioId do psicólogo do sistema (27) como remetente das mensagens do agente
+    const systemUsuarioId = 27;
     if (conversaId && finalResponse.content) {
-      await saveMessage(conversaId, 0, finalResponse.content);
+      await saveMessage(conversaId, systemUsuarioId, finalResponse.content);
     }
 
     // 5. Extrair informações estruturadas da resposta final (opcional)

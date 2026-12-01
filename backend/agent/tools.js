@@ -7,7 +7,7 @@
  * 3. agendar_horario - Agenda uma sessão (requer confirmação explícita)
  */
 
-import { StructuredTool } from '@langchain/core/tools';
+import { tool } from '@langchain/core/tools';
 import { z } from 'zod';
 
 import {
@@ -21,14 +21,15 @@ import { psicologoRepository } from '../repository/psicologoRepository.js';
 import { logger } from '../utils/logger.js';
 
 // ============================================
-// TIPOS E SCHEMAS
+// TIPOS E SCHEMAS (Zod -> JSON Schema)
 // ============================================
 
 // Schema para buscar psicólogos
+const ModalidadeEnum = ['ONLINE', 'PRESENCIAL', 'HIBRIDO'];
 const BuscarPsicologosSchema = z.object({
   query: z.string().describe('Texto da busca em linguagem natural (ex: "ansiedade TCC online")'),
   motivacao: z.string().optional().describe('Motivação da busca (ex: ansiedade, depressão, relacionamento)'),
-  modalidade: z.enum(['ONLINE', 'PRESENCIAL', 'HIBRIDO']).optional().describe('Modalidade preferida'),
+  modalidade: z.string().optional().describe('Modalidade preferida (ONLINE, PRESENCIAL ou HIBRIDO)'),
   precoMax: z.number().optional().describe('Preço máximo por sessão em reais'),
   especialidade: z.string().optional().describe('Especialidade desejada (ex: TCC, EMDR, Psicanálise)'),
   topK: z.number().default(5).describe('Número máximo de resultados'),
@@ -226,18 +227,23 @@ function formatAgendamentoResponse(agendamento, psicologoNome, pacienteNome) {
 // TOOL 1: BUSCAR PSICÓLOGOS
 // ============================================
 
-export const buscarPsicologosTool = new StructuredTool({
-  name: 'buscar_psicologos',
-  description: 'Busca psicólogos compatíveis usando busca semântica (RAG). Use quando o paciente descrever o que procura (motivação, modalidade, preço, especialidade).',
-  schema: BuscarPsicologosSchema,
-
-  async invoke(input) {
+export const buscarPsicologosTool = tool(
+  async (input) => {
     try {
       logger.info('Tool: buscar_psicologos chamado', { input });
 
       const health = await (await import('../rag/retriever.js')).healthCheck();
       if (health.status !== 'healthy') {
         return 'Serviço de busca temporariamente indisponível. Tente novamente em alguns minutos.';
+      }
+
+      // Validar modalidade se fornecida
+      if (input.modalidade && !ModalidadeEnum.includes(input.modalidade)) {
+        return JSON.stringify({
+          success: false,
+          error: 'Modalidade inválida',
+          texto: 'Modalidade deve ser ONLINE, PRESENCIAL ou HIBRIDO.',
+        });
       }
 
       // Construir query semântica
@@ -281,18 +287,19 @@ export const buscarPsicologosTool = new StructuredTool({
       });
     }
   },
-});
+  {
+    name: 'buscar_psicologos',
+    description: 'Busca psicólogos compatíveis usando busca semântica (RAG). Use quando o paciente descrever o que procura (motivação, modalidade, preço, especialidade).',
+    schema: BuscarPsicologosSchema,
+  }
+);
 
 // ============================================
 // TOOL 2: CONSULTAR HORÁRIOS
 // ============================================
 
-export const consultarHorariosTool = new StructuredTool({
-  name: 'consultar_horarios',
-  description: 'Consulta horários disponíveis para agendamento de um psicólogo específico. Retorna slots de 50 minutos nos próximos 30 dias (padrão).',
-  schema: ConsultarHorariosSchema,
-
-  async invoke(input) {
+export const consultarHorariosTool = tool(
+  async (input) => {
     try {
       logger.info('Tool: consultar_horarios chamado', { input });
 
@@ -399,18 +406,19 @@ export const consultarHorariosTool = new StructuredTool({
       });
     }
   },
-});
+  {
+    name: 'consultar_horarios',
+    description: 'Consulta horários disponíveis para agendamento de um psicólogo específico. Retorna slots de 50 minutos nos próximos 30 dias (padrão).',
+    schema: ConsultarHorariosSchema,
+  }
+);
 
 // ============================================
 // TOOL 3: AGENDAR HORÁRIO
 // ============================================
 
-export const agendarHorarioTool = new StructuredTool({
-  name: 'agendar_horario',
-  description: 'Agenda uma sessão com um psicólogo. REQUER confirmação explícita do paciente (confirmacaoExplicita: true). Use apenas após o paciente confirmar que deseja agendar.',
-  schema: AgendarHorarioSchema,
-
-  async invoke(input) {
+export const agendarHorarioTool = tool(
+  async (input) => {
     try {
       logger.info('Tool: agendar_horario chamado', { input });
 
@@ -502,7 +510,12 @@ export const agendarHorarioTool = new StructuredTool({
       });
     }
   },
-});
+  {
+    name: 'agendar_horario',
+    description: 'Agenda uma sessão com um psicólogo. REQUER confirmação explícita do paciente (confirmacaoExplicita: true). Use apenas após o paciente confirmar que deseja agendar.',
+    schema: AgendarHorarioSchema,
+  }
+);
 
 // ============================================
 // FUNÇÕES AUXILIARES (reutilizadas do crudHorarioRotas)

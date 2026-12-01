@@ -14,12 +14,15 @@ import { logger } from '../utils/logger.js';
 /**
  * Configurações padrão do Retriever
  * Em desenvolvimento (mock embeddings), usa threshold mais baixo
+ * Verifica NVIDIA_NIM_API_KEY ou NVIDIA_NIM_EMBEDDING_MODEL ou OPENAI_API_KEY
  */
-const isMockEmbeddings = !process.env.OPENAI_API_KEY;
+const hasRealEmbeddings = process.env.NVIDIA_NIM_API_KEY && process.env.NVIDIA_NIM_EMBEDDING_MODEL
+  || process.env.OPENAI_API_KEY;
+const isMockEmbeddings = !hasRealEmbeddings;
 
 export const RETRIEVER_DEFAULTS = {
   topK: 3,
-  minSimilarity: isMockEmbeddings ? 0.01 : 0.3, // Mock: threshold muito baixo; OpenAI: 0.3
+  minSimilarity: isMockEmbeddings ? 0.01 : 0.3, // Mock: threshold muito baixo; Real: 0.3
   fetchMultiplier: 3, // Buscar Nx mais resultados para compensar filtros
 };
 
