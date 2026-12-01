@@ -674,12 +674,210 @@
   }
 }
 
+/* ============================================
+   NOVOS ESTILOS - Agente LangChain
+   ============================================ */
+
+/* Triagem Progress Bar */
+.widget-triagem-progress {
+  padding: 12px 16px;
+  background: #f0f4f8;
+  border-bottom: 1px solid #e8eef5;
+}
+
+.triagem-progress-bar {
+  height: 4px;
+  background: #d0dce8;
+  border-radius: 2px;
+  overflow: hidden;
+  margin-bottom: 8px;
+}
+
+.triagem-progress-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #4a90d9 0%, #357abd 100%);
+  border-radius: 2px;
+  transition: width 0.3s ease;
+}
+
+.triagem-progress-labels {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.triagem-label {
+  font-size: 10px;
+  padding: 2px 8px;
+  border-radius: 10px;
+  background: #e8eef5;
+  color: #6a7a8a;
+  font-weight: 500;
+}
+
+.triagem-label.filled {
+  background: #e3f2fd;
+  color: #1976d2;
+}
+
+/* Slots Section */
+.widget-slots-section {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid #e8eef5;
+}
+
+.widget-slots-header {
+  margin-bottom: 8px;
+}
+
+.widget-slots-label {
+  font-size: 11px;
+  font-weight: 600;
+  color: #5a6a7a;
+  text-transform: uppercase;
+  letter-spacing: 0.3px;
+}
+
+.widget-slots-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.widget-slots-day {
+  background: white;
+  border: 1px solid #e8eef5;
+  border-radius: 8px;
+  padding: 8px 10px;
+}
+
+.widget-slots-date {
+  font-size: 11px;
+  font-weight: 600;
+  color: #4a90d9;
+  margin-bottom: 6px;
+  text-transform: capitalize;
+}
+
+.widget-slots-times {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.widget-slot-btn {
+  padding: 4px 10px;
+  font-size: 11px;
+  background: #f0f4f8;
+  color: #4a90d9;
+  border: 1px solid #d0dce8;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.widget-slot-btn:hover {
+  background: #e3eef9;
+  border-color: #4a90d9;
+}
+
+.widget-slots-more {
+  font-size: 10px;
+  color: #6a7a8a;
+  padding: 4px 8px;
+}
+
+.widget-slots-hint {
+  font-size: 11px;
+  color: #6a7a8a;
+  margin-top: 8px;
+  padding: 8px;
+  background: #f0f4f8;
+  border-radius: 8px;
+  text-align: center;
+}
+
+/* Agendamento Section */
+.widget-agendamento-section {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid #e8eef5;
+}
+
+.widget-agendamento-success {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+  color: #2e7d32;
+}
+
+.widget-agendamento-success svg {
+  flex-shrink: 0;
+}
+
+.widget-agendamento-success h4 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.widget-agendamento-details {
+  background: #f0f4f8;
+  border-radius: 8px;
+  padding: 12px;
+  margin-bottom: 12px;
+}
+
+.widget-agendamento-details p {
+  margin: 4px 0;
+  font-size: 12px;
+  color: #1a2a3a;
+}
+
+.widget-agendamento-note {
+  font-size: 11px;
+  color: #6a7a8a;
+  margin-bottom: 12px;
+  padding: 8px;
+  background: #fff8e1;
+  border-radius: 8px;
+  border-left: 3px solid #f57f17;
+}
+
+/* Próxima Pergunta */
+.widget-proxima-pergunta {
+  margin-top: 10px;
+  padding: 10px 12px;
+  background: #f0f4f8;
+  border-radius: 8px;
+  border-left: 3px solid #4a90d9;
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+}
+
+.widget-proxima-label {
+  font-size: 11px;
+  font-weight: 600;
+  color: #4a90d9;
+  flex-shrink: 0;
+}
+
+.widget-proxima-text {
+  font-size: 11px;
+  color: #5a6a7a;
+  line-height: 1.4;
+}
+
 /* Redução de movimento */
 @media (prefers-reduced-motion: reduce) {
   .triage-widget-toggle,
   .triage-widget-panel,
   .widget-message-bubble,
-  .typing-dot {
+  .typing-dot,
+  .triagem-progress-fill {
     animation: none;
     transition: none;
   }

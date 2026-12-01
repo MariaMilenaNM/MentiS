@@ -1,59 +1,41 @@
 /**
  * Mini-chat widget flutuante no canto inferior direito.
  * Usado na LandingPage (visitantes) e Painel (pacientes logados).
+ * Agora integra com Agente LangChain (/triage-agent/chat) com memória e tools.
  */
 
 import { useState, useRef, useEffect, useCallback } from 'react';
-import { searchTriage } from '../services/triageService';
+import { useTriageAgentChat } from '../hooks/useTriageAgentChat.js';
 import { getToken, getPacienteLogado } from '../services/crudPaciente.js';
 import TriageProfessionalModal from './TriageProfessionalModal.jsx';
 import './TriageChatWidget.css';
 
 function TriageChatWidget() {
   const [isOpen, setIsOpen] = useState(false);
-  const [messages, setMessages] = useState([]);
-  const [isLoading, setIsLoading] = useState(false);
   const [inputValue, setInputValue] = useState('');
-  const [error, setError] = useState(null);
-  const [isLoggedIn, setIsLoggedIn] = useState(false);
-  const [pacienteLogado, setPacienteLogado] = useState(null);
-  const messagesEndRef = useRef(null);
-  const messagesContainerRef = useRef(null);
+  const [selectedProfessional, setSelectedProfessional] = useState(null);
   const widgetRef = useRef(null);
 
-  // Verifica status de login na inicialização
-  useEffect(() => {
-    const token = getToken();
-    const paciente = getPacienteLogado();
-    setIsLoggedIn(!!token && !!paciente);
-    setPacienteLogado(paciente);
-  }, []);
-
-  // Mensagem inicial do assistente
-  useEffect(() => {
-    if (messages.length === 0) {
-      const initialMsg = {
-        id: `msg_${Date.now()}`,
-        role: 'assistant',
-        content: isLoggedIn
-          ? 'Olá! Sou o assistente de triagem da MentiS. Me conte o que você está buscando — por exemplo: ansiedade, depressão, problemas de relacionamento, trauma, ou se tem preferência por alguma abordagem (TCC, humanista, EMDR) ou modalidade (online/presencial). Vou verificar quais profissionais temos disponíveis para você.'
-          : 'Olá! Sou o assistente de triagem da MentiS. Me conte o que você está buscando e vou verificar se temos profissionais compatíveis. Para ver os contatos completos, você precisará fazer login ou criar uma conta.',
-        timestamp: new Date().toISOString(),
-      };
-      setMessages([initialMsg]);
-    }
-  }, [isLoggedIn, messages.length]);
-
-  // Auto-scroll
-  const scrollToBottom = useCallback(() => {
-    if (messagesEndRef.current) {
-      messagesEndRef.current.scrollIntoView({ behavior: 'smooth' });
-    }
-  }, []);
-
-  useEffect(() => {
-    scrollToBottom();
-  }, [messages, scrollToBottom]);
+  // Usa o novo hook do agente LangChain
+  const {
+    messages,
+    isLoading,
+    isLoggedIn,
+    pacienteLogado,
+    error,
+    conversaId,
+    triagem,
+    acao,
+    profissionais,
+    slots,
+    agendamento,
+    proximaPergunta,
+    messagesEndRef,
+    messagesContainerRef,
+    sendMessage,
+    handleNewSearch,
+    clearError,
+  } = useTriageAgentChat();
 
   // Fecha widget ao clicar fora
   useEffect(() => {
@@ -72,95 +54,19 @@ function TriageChatWidget() {
       // Re-verifica login ao abrir
       const token = getToken();
       const paciente = getPacienteLogado();
-      setIsLoggedIn(!!token && !!paciente);
-      setPacienteLogado(paciente);
+      // O hook já gerencia isso, mas forçamos sincronização visual
     }
   }, [isOpen]);
-
-  const handleSendMessage = useCallback(
-    async (content) => {
-      if (!content.trim() || isLoading) return;
-
-      setIsLoading(true);
-      setError(null);
-
-      // Adiciona mensagem do usuário
-      const userMessage = {
-        id: `msg_${Date.now()}`,
-        role: 'user',
-        content: content.trim(),
-        timestamp: new Date().toISOString(),
-      };
-      setMessages((prev) => [...prev, userMessage]);
-      setInputValue('');
-
-      try {
-        const token = getToken();
-        const result = await searchTriage(content.trim(), 5, {}, token);
-
-        // Simula delay de digitação
-        await new Promise((resolve) => setTimeout(resolve, 600 + Math.random() * 400));
-
-        const { matches, total, isLoggedIn: backendLoggedIn } = result;
-
-        if (matches.length === 0) {
-          const noMatchMsg = {
-            id: `msg_${Date.now() + 1}`,
-            role: 'assistant',
-            content:
-              'Entendo que você está buscando ajuda. Infelizmente não encontrei profissionais com esse perfil específico no momento. Poderia me contar um pouco mais sobre o que você procura? Por exemplo: ansiedade, depressão, relacionamento, trauma, ou se tem preferência por alguma abordagem (TCC, humanista, EMDR) ou modalidade (online/presencial).',
-            timestamp: new Date().toISOString(),
-          };
-          setMessages((prev) => [...prev, noMatchMsg]);
-          return;
-        }
-
-        const topMatches = matches.slice(0, 3);
-
-        let text = `Encontrei ${total} profissional${total !== 1 ? 'is' : ''} compatível${total !== 1 ? 'eis' : ''}. `;
-
-        if (backendLoggedIn && pacienteLogado) {
-          text += `Mostrando as ${topMatches.length} melhores opções para você:`;
-        } else {
-          text +=
-            'Para ver os detalhes e contatos desses profissionais, você precisa fazer login ou criar uma conta.';
-        }
-
-        const assistantMessage = {
-          id: `msg_${Date.now() + 1}`,
-          role: 'assistant',
-          content: text,
-          timestamp: new Date().toISOString(),
-          matches: topMatches,
-          action: backendLoggedIn && pacienteLogado ? 'show_matches' : 'require_login',
-        };
-        setMessages((prev) => [...prev, assistantMessage]);
-      } catch (err) {
-        console.error('Erro no chat:', err);
-        const errorMessage = {
-          id: `msg_${Date.now() + 1}`,
-          role: 'assistant',
-          content:
-            'Desculpe, ocorreu um erro ao buscar profissionais. Tente novamente em um momento.',
-          timestamp: new Date().toISOString(),
-        };
-        setMessages((prev) => [...prev, errorMessage]);
-        setError('Erro na busca. Tente novamente.');
-      } finally {
-        setIsLoading(false);
-      }
-    },
-    [isLoading, pacienteLogado]
-  );
 
   const handleSubmit = useCallback(
     (e) => {
       e.preventDefault();
       if (inputValue.trim() && !isLoading) {
-        handleSendMessage(inputValue.trim());
+        sendMessage(inputValue.trim());
+        setInputValue('');
       }
     },
-    [inputValue, isLoading, handleSendMessage]
+    [inputValue, isLoading, sendMessage]
   );
 
   const handleKeyDown = useCallback(
@@ -175,10 +81,6 @@ function TriageChatWidget() {
 
   const handleLoginClick = useCallback(() => {
     window.location.href = '/paciente';
-  }, []);
-
-  const handleNewSearch = useCallback(() => {
-    setMessages([]);
   }, []);
 
   if (!isOpen) {
@@ -265,6 +167,28 @@ function TriageChatWidget() {
           </button>
         </header>
 
+        {/* Triagem Progress Indicator */}
+        {isLoggedIn && (triagem.motivacao || triagem.modalidade || triagem.preco || triagem.urgencia) && (
+          <div className="widget-triagem-progress" aria-label="Progresso da triagem">
+            <div className="triagem-progress-bar">
+              <div
+                className="triagem-progress-fill"
+                style={{ width: `${calculateTriagemProgress(triagem)}%` }}
+              />
+            </div>
+            <div className="triagem-progress-labels">
+              {triagem.motivacao && <span className="triagem-label filled">✓ Motivação</span>}
+              {!triagem.motivacao && <span className="triagem-label">○ Motivação</span>}
+              {triagem.modalidade && <span className="triagem-label filled">✓ Modalidade</span>}
+              {!triagem.modalidade && <span className="triagem-label">○ Modalidade</span>}
+              {triagem.preco && <span className="triagem-label filled">✓ Preço</span>}
+              {!triagem.preco && <span className="triagem-label">○ Preço</span>}
+              {triagem.urgencia && <span className="triagem-label filled">✓ Urgência</span>}
+              {!triagem.urgencia && <span className="triagem-label">○ Urgência</span>}
+            </div>
+          </div>
+        )}
+
         {/* Messages Area */}
         <div
           ref={messagesContainerRef}
@@ -280,6 +204,13 @@ function TriageChatWidget() {
               onLoginClick={handleLoginClick}
               onNewSearch={handleNewSearch}
               isLoggedIn={isLoggedIn}
+              selectedProfessional={selectedProfessional}
+              setSelectedProfessional={setSelectedProfessional}
+              allProfissionais={profissionais}
+              allSlots={slots}
+              agendamento={agendamento}
+              proximaPergunta={proximaPergunta}
+              acao={acao}
             />
           ))}
 
@@ -305,7 +236,7 @@ function TriageChatWidget() {
         {error && (
           <div className="widget-error" role="alert">
             {error}
-            <button onClick={() => setError(null)} aria-label="Fechar erro">
+            <button onClick={clearError} aria-label="Fechar erro">
               ×
             </button>
           </div>
@@ -320,10 +251,10 @@ function TriageChatWidget() {
             onKeyDown={handleKeyDown}
             placeholder={
               isLoggedIn
-                ? 'Descreva o que você busca...'
-                : 'Descreva o que você busca... (login para ver contatos)'
+                ? proximaPergunta || 'Descreva o que você busca...'
+                : 'Faça login para usar o assistente de triagem...'
             }
-            disabled={isLoading}
+            disabled={isLoading || !isLoggedIn}
             rows={1}
             maxLength={1000}
             aria-label="Mensagem para o assistente de triagem"
@@ -331,7 +262,7 @@ function TriageChatWidget() {
           <button
             type="submit"
             className="widget-send-btn"
-            disabled={!inputValue.trim() || isLoading}
+            disabled={!inputValue.trim() || isLoading || !isLoggedIn}
             aria-label="Enviar mensagem"
           >
             <svg
@@ -352,15 +283,14 @@ function TriageChatWidget() {
         {!isLoggedIn && (
           <div className="widget-footer-cta">
             <p>
-              Encontrou profissionais?{' '}
+              Para usar o assistente inteligente de triagem,{' '}
               <button onClick={handleLoginClick} className="widget-link-btn">
-                Faça login
+                faça login
               </button>{' '}
               ou{' '}
               <button onClick={handleLoginClick} className="widget-link-btn">
                 crie sua conta
-              </button>{' '}
-              para ver contatos.
+              </button>.
             </p>
           </div>
         )}
@@ -387,18 +317,56 @@ function TriageChatWidget() {
           <line x1="6" y1="6" x2="18" y2="18" />
         </svg>
       </button>
+
+      {/* Modal de detalhes do profissional */}
+      <TriageProfessionalModal
+        professional={selectedProfessional}
+        isOpen={!!selectedProfessional}
+        onClose={() => setSelectedProfessional(null)}
+        isLoggedIn={isLoggedIn}
+        onViewSlots={() => {}}
+      />
     </div>
   );
 }
 
+// ============================================
+// FUNÇÕES AUXILIARES E COMPONENTES INTERNOS
+// ============================================
+
+// Função auxiliar para calcular progresso da triagem
+function calculateTriagemProgress(triagem) {
+  const fields = ['motivacao', 'modalidade', 'preco', 'urgencia'];
+  const filled = fields.filter((f) => triagem[f]).length;
+  return Math.round((filled / fields.length) * 100);
+}
+
 /**
  * Componente interno para renderizar mensagens no widget
+ * Suporta respostas estruturadas do Agente LangChain
  */
-function WidgetMessage({ message, onLoginClick, onNewSearch, isLoggedIn }) {
-  const { role, content, timestamp, matches, action } = message;
+function WidgetMessage({
+  message,
+  onLoginClick,
+  onNewSearch,
+  isLoggedIn,
+  selectedProfessional,
+  setSelectedProfessional,
+  allProfissionais,
+  allSlots,
+  agendamento,
+  proximaPergunta,
+  acao,
+}) {
+  const { role, content, timestamp, meta } = message;
   const isUser = role === 'user';
 
-  const [selectedProfessional, setSelectedProfessional] = useState(null);
+  // Usar meta da mensagem se disponível, senão fallback para props
+  const matches = meta?.profissionais || message.matches;
+  const action = meta?.acao || message.action || acao;
+  const slots = meta?.slots || allSlots;
+  const agendamentoMsg = meta?.agendamento || agendamento;
+  const proximaPerguntaMsg = meta?.proximaPergunta || proximaPergunta;
 
   const timeStr = new Date(timestamp).toLocaleTimeString('pt-BR', {
     hour: '2-digit',
@@ -438,104 +406,218 @@ function WidgetMessage({ message, onLoginClick, onNewSearch, isLoggedIn }) {
     return 'widget-score-very-low';
   };
 
+  // Renderiza cards de profissionais
+  const renderProfissionais = (profissionais) => {
+    if (!profissionais || profissionais.length === 0) return null;
+
+    return (
+      <div className="widget-matches-section">
+        <div className="widget-matches-header">
+          <span className="widget-matches-label">Profissionais compatíveis:</span>
+          <span className="widget-matches-count">
+            {profissionais.length} resultado{profissionais.length !== 1 ? 's' : ''}
+          </span>
+        </div>
+
+        <div className="widget-matches-list">
+          {profissionais.map((prof) => {
+            const score = prof.score !== undefined ? prof.score : 0;
+            const profData = prof;
+            return (
+              <article
+                key={profData.id || profData.profissionalId}
+                className="widget-match-card"
+                onClick={() => setSelectedProfessional(prof)}
+                role="button"
+                tabIndex={0}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    setSelectedProfessional(prof);
+                  }
+                }}
+                aria-label={`Ver detalhes de ${profData.nome}`}
+              >
+                <div className="widget-match-avatar" aria-hidden="true">
+                  {getInicial(profData.nome)}
+                </div>
+                <div className="widget-match-info">
+                  <div className="widget-match-header">
+                    <h4 className="widget-match-nome">{profData.nome}</h4>
+                    {profData.validado === false && (
+                      <span className="widget-match-badge-nao-validado">Não validado</span>
+                    )}
+                  </div>
+                  <span className="widget-match-crp">CRP: {profData.crp}</span>
+                  <div className="widget-match-meta">
+                    <span
+                      className={`widget-match-modalidade ${getModalidadeClass(profData.modalidade)}`}
+                    >
+                      {formatModalidade(profData.modalidade)}
+                    </span>
+                    {profData.abordagem && (
+                      <span className="widget-match-abordagem">
+                        {profData.abordagem.replace('_', ' ')}
+                      </span>
+                    )}
+                  </div>
+                  <p className="widget-match-especialidades">
+                    <strong>Esp.:</strong>{' '}
+                    {profData.especialidades?.join?.(', ') || profData.especialidades || 'Não informadas'}
+                  </p>
+                  {isLoggedIn && (
+                    <div className="widget-match-contato">
+                      <p><strong>E-mail:</strong> {profData.contato || 'Disponível no painel'}</p>
+                      <p><strong>Telefone:</strong> {profData.numero || 'Disponível no painel'}</p>
+                    </div>
+                  )}
+                </div>
+                <div className="widget-match-score">
+                  <span className={`widget-score-label ${getScoreClass(score)}`}>
+                    {getScoreLabel(score)}
+                  </span>
+                </div>
+              </article>
+            );
+          })}
+        </div>
+
+        {action === 'require_login' && (
+          <div className="widget-matches-action">
+            <p className="widget-action-text">
+              Faça login ou crie uma conta para ver os contatos completos e agendar.
+            </p>
+            <button className="widget-btn-login" onClick={onLoginClick}>
+              Fazer Login / Criar Conta
+            </button>
+          </div>
+        )}
+      </div>
+    );
+  };
+
+  // Renderiza slots de horários
+  const renderSlots = (slots) => {
+    if (!slots || slots.length === 0) return null;
+
+    // Agrupar por data
+    const porData = {};
+    slots.forEach((slot) => {
+      const data = slot.data || slot.dataHora?.split('T')[0];
+      if (!porData[data]) porData[data] = [];
+      porData[data].push(slot);
+    });
+
+    return (
+      <div className="widget-slots-section">
+        <div className="widget-slots-header">
+          <span className="widget-slots-label">Horários disponíveis:</span>
+        </div>
+        <div className="widget-slots-list">
+          {Object.entries(porData).slice(0, 7).map(([data, slotsDoDia]) => (
+            <div key={data} className="widget-slots-day">
+              <div className="widget-slots-date">
+                {new Date(data).toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' })}
+              </div>
+              <div className="widget-slots-times">
+                {slotsDoDia.slice(0, 5).map((slot) => (
+                  <button
+                    key={slot.horarioId || slot.dataHora}
+                    className="widget-slot-btn"
+                    onClick={() => {
+                      // Preencher input com data/hora para confirmação
+                      const dataHora = slot.dataHora;
+                      // O usuário vai digitar a confirmação
+                    }}
+                  >
+                    {slot.hora}
+                  </button>
+                ))}
+                {slotsDoDia.length > 5 && (
+                  <span className="widget-slots-more">+{slotsDoDia.length - 5} mais</span>
+                )}
+              </div>
+            </div>
+          ))}
+        </div>
+        <p className="widget-slots-hint">
+          Para agendar, responda com a data e hora desejada (ex: "2026-11-25T14:00:00.000Z")
+        </p>
+      </div>
+    );
+  };
+
+  // Renderiza confirmação de agendamento
+  const renderAgendamento = (agendamento) => {
+    if (!agendamento) return null;
+
+    const dataFormatada = new Date(agendamento.dataHora).toLocaleString('pt-BR', {
+      weekday: 'long',
+      day: 'numeric',
+      month: 'long',
+      hour: '2-digit',
+      minute: '2-digit',
+    });
+
+    return (
+      <div className="widget-agendamento-section">
+        <div className="widget-agendamento-success">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+            <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14" />
+            <polyline points="22 4 12 14.01 9 11.01" />
+          </svg>
+          <h4>Agendamento Confirmado!</h4>
+        </div>
+        <div className="widget-agendamento-details">
+          <p><strong>Paciente:</strong> {agendamento.pacienteNome || 'Você'}</p>
+          <p><strong>Psicólogo:</strong> {agendamento.psicologoNome || `ID: ${agendamento.psicologoId}`}</p>
+          <p><strong>Data/Hora:</strong> {dataFormatada}</p>
+          <p><strong>Duração:</strong> {agendamento.duracaoMin || 50} minutos</p>
+          <p><strong>Status:</strong> {agendamento.status || 'AGENDADO'}</p>
+          <p><strong>ID do agendamento:</strong> #{agendamento.id}</p>
+        </div>
+        <p className="widget-agendamento-note">
+          O profissional receberá uma notificação. Lembre-se de comparecer com 10 minutos de antecedência.
+        </p>
+        <button className="widget-btn-new-search" onClick={onNewSearch}>
+          Nova Triagem
+        </button>
+      </div>
+    );
+  };
+
   return (
     <>
       <div className={`widget-message ${isUser ? 'user' : 'assistant'}`}>
         <div className="widget-message-bubble">
           <div className="widget-message-content">{content}</div>
 
-          {matches && matches.length > 0 && (
-            <div className="widget-matches-section">
-              <div className="widget-matches-header">
-                <span className="widget-matches-label">
-                  {action === 'require_login'
-                    ? `Profissionais encontrados (login para detalhes):`
-                    : `Profissionais compatíveis:`}
-                </span>
-                <span className="widget-matches-count">
-                  {matches.length} resultado{matches.length !== 1 ? 's' : ''}
-                </span>
-              </div>
+          {/* Profissionais encontrados */}
+          {renderProfissionais(matches)}
 
-              <div className="widget-matches-list">
-                {matches.map((prof) => {
-                  const score = prof.score !== undefined ? prof.score : 0;
-                  const profData = prof.profissional || prof;
-                  return (
-                    <article
-                      key={profData.id || prof.profissionalId || prof.id}
-                      className="widget-match-card"
-                      onClick={() => setSelectedProfessional(prof)}
-                      role="button"
-                      tabIndex={0}
-                      onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setSelectedProfessional(prof); } }}
-                      aria-label={`Ver detalhes de ${profData.nome}`}
-                    >
-                      <div className="widget-match-avatar" aria-hidden="true">
-                        {getInicial(profData.nome)}
-                      </div>
-                      <div className="widget-match-info">
-                        <div className="widget-match-header">
-                          <h4 className="widget-match-nome">{profData.nome}</h4>
-                          {profData.validado === false && (
-                            <span className="widget-match-badge-nao-validado">Não validado</span>
-                          )}
-                        </div>
-                        <span className="widget-match-crp">CRP: {profData.crp}</span>
-                        <div className="widget-match-meta">
-                          <span
-                            className={`widget-match-modalidade ${getModalidadeClass(profData.modalidade)}`}
-                          >
-                            {formatModalidade(profData.modalidade)}
-                          </span>
-                          {profData.abordagem && (
-                            <span className="widget-match-abordagem">
-                              {profData.abordagem.replace('_', ' ')}
-                            </span>
-                          )}
-                        </div>
-                        <p className="widget-match-especialidades">
-                          <strong>Esp.:</strong>{' '}
-                          {profData.especialidades?.join?.(', ') || profData.especialidades || 'Não informadas'}
-                        </p>
-                        {action !== 'require_login' && isLoggedIn && (
-                          <div className="widget-match-contato">
-                            <p><strong>E-mail:</strong> {profData.contato || 'Disponível no painel'}</p>
-                            <p><strong>Telefone:</strong> {profData.numero || 'Disponível no painel'}</p>
-                          </div>
-                        )}
-                      </div>
-                      <div className="widget-match-score">
-                        <span className={`widget-score-label ${getScoreClass(score)}`}>
-                          {getScoreLabel(score)}
-                        </span>
-                      </div>
-                    </article>
-                  );
-                })}
-              </div>
+          {/* Slots de horários */}
+          {renderSlots(slots)}
 
-              {action === 'require_login' && (
-                <div className="widget-matches-action">
-                  <p className="widget-action-text">
-                    Faça login ou crie uma conta para ver os contatos completos e agendar.
-                  </p>
-                  <button className="widget-btn-login" onClick={onLoginClick}>
-                    Fazer Login / Criar Conta
-                  </button>
-                </div>
-              )}
+          {/* Agendamento confirmado */}
+          {renderAgendamento(agendamentoMsg)}
 
-              {action === 'show_matches' && (
-                <div className="widget-matches-action">
-                  <p className="widget-action-text">
-                    Entre em contato diretamente com o profissional de sua preferência.
-                  </p>
-                  <button className="widget-btn-new-search" onClick={onNewSearch}>
-                    Nova Busca
-                  </button>
-                </div>
-              )}
+          {/* Próxima pergunta sugerida */}
+          {proximaPerguntaMsg && !isUser && (
+            <div className="widget-proxima-pergunta">
+              <span className="widget-proxima-label">💡 Sugestão:</span>
+              <span className="widget-proxima-text">{proximaPerguntaMsg}</span>
+            </div>
+          )}
+
+          {/* Ações baseadas no estado da conversa */}
+          {action === 'show_matches' && !matches && (
+            <div className="widget-matches-action">
+              <p className="widget-action-text">
+                Entre em contato diretamente com o profissional de sua preferência.
+              </p>
+              <button className="widget-btn-new-search" onClick={onNewSearch}>
+                Nova Busca
+              </button>
             </div>
           )}
 
@@ -548,7 +630,7 @@ function WidgetMessage({ message, onLoginClick, onNewSearch, isLoggedIn }) {
         professional={selectedProfessional}
         isOpen={!!selectedProfessional}
         onClose={() => setSelectedProfessional(null)}
-        isLoggedIn={isLoggedIn && action !== 'require_login'}
+        isLoggedIn={isLoggedIn}
         onViewSlots={() => {}}
       />
     </>
