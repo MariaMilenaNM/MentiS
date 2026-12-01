@@ -135,6 +135,10 @@ export default function Painel() {
           <hr className="sidebar-divider" />
 
           <div className="info-item">
+            <span className="info-label">ID</span>
+            <span className="info-valor">{pacienteLogado.id || '–'}</span>
+          </div>
+          <div className="info-item">
             <span className="info-label">E-MAIL</span>
             <span className="info-valor">{pacienteLogado.usuario?.email || '–'}</span>
           </div>
