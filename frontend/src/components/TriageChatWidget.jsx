@@ -6,7 +6,6 @@
 
 import { useState, useRef, useEffect, useCallback } from 'react';
 import { useTriageAgentChat } from '../hooks/useTriageAgentChat.js';
-import { getToken, getPacienteLogado } from '../services/crudPaciente.js';
 import TriageProfessionalModal from './TriageProfessionalModal.jsx';
 import './TriageChatWidget.css';
 
@@ -21,9 +20,7 @@ function TriageChatWidget() {
     messages,
     isLoading,
     isLoggedIn,
-    pacienteLogado,
     error,
-    conversaId,
     triagem,
     acao,
     profissionais,
@@ -50,12 +47,6 @@ function TriageChatWidget() {
 
   const toggleWidget = useCallback(() => {
     setIsOpen(!isOpen);
-    if (!isOpen) {
-      // Re-verifica login ao abrir
-      const token = getToken();
-      const paciente = getPacienteLogado();
-      // O hook já gerencia isso, mas forçamos sincronização visual
-    }
   }, [isOpen]);
 
   const handleSubmit = useCallback(
@@ -168,26 +159,27 @@ function TriageChatWidget() {
         </header>
 
         {/* Triagem Progress Indicator */}
-        {isLoggedIn && (triagem.motivacao || triagem.modalidade || triagem.preco || triagem.urgencia) && (
-          <div className="widget-triagem-progress" aria-label="Progresso da triagem">
-            <div className="triagem-progress-bar">
-              <div
-                className="triagem-progress-fill"
-                style={{ width: `${calculateTriagemProgress(triagem)}%` }}
-              />
+        {isLoggedIn &&
+          (triagem.motivacao || triagem.modalidade || triagem.preco || triagem.urgencia) && (
+            <div className="widget-triagem-progress" aria-label="Progresso da triagem">
+              <div className="triagem-progress-bar">
+                <div
+                  className="triagem-progress-fill"
+                  style={{ width: `${calculateTriagemProgress(triagem)}%` }}
+                />
+              </div>
+              <div className="triagem-progress-labels">
+                {triagem.motivacao && <span className="triagem-label filled">✓ Motivação</span>}
+                {!triagem.motivacao && <span className="triagem-label">○ Motivação</span>}
+                {triagem.modalidade && <span className="triagem-label filled">✓ Modalidade</span>}
+                {!triagem.modalidade && <span className="triagem-label">○ Modalidade</span>}
+                {triagem.preco && <span className="triagem-label filled">✓ Preço</span>}
+                {!triagem.preco && <span className="triagem-label">○ Preço</span>}
+                {triagem.urgencia && <span className="triagem-label filled">✓ Urgência</span>}
+                {!triagem.urgencia && <span className="triagem-label">○ Urgência</span>}
+              </div>
             </div>
-            <div className="triagem-progress-labels">
-              {triagem.motivacao && <span className="triagem-label filled">✓ Motivação</span>}
-              {!triagem.motivacao && <span className="triagem-label">○ Motivação</span>}
-              {triagem.modalidade && <span className="triagem-label filled">✓ Modalidade</span>}
-              {!triagem.modalidade && <span className="triagem-label">○ Modalidade</span>}
-              {triagem.preco && <span className="triagem-label filled">✓ Preço</span>}
-              {!triagem.preco && <span className="triagem-label">○ Preço</span>}
-              {triagem.urgencia && <span className="triagem-label filled">✓ Urgência</span>}
-              {!triagem.urgencia && <span className="triagem-label">○ Urgência</span>}
-            </div>
-          </div>
-        )}
+          )}
 
         {/* Messages Area */}
         <div
@@ -292,7 +284,8 @@ function TriageChatWidget() {
               ou{' '}
               <button onClick={handleLoginClick} className="widget-link-btn">
                 crie sua conta
-              </button>.
+              </button>
+              .
             </p>
           </div>
         )}
@@ -320,7 +313,7 @@ function TriageChatWidget() {
         </svg>
       </button>
 
-      {/* Modal de detalhes do profissional */}
+      {/* Modal de detalhes do profissional - UMA ÚNICA INSTÂNCIA no nível superior */}
       <TriageProfessionalModal
         professional={selectedProfessional}
         isOpen={!!selectedProfessional}
@@ -352,9 +345,7 @@ function WidgetMessage({
   onLoginClick,
   onNewSearch,
   isLoggedIn,
-  selectedProfessional,
   setSelectedProfessional,
-  allProfissionais,
   allSlots,
   agendamento,
   proximaPergunta,
@@ -484,12 +475,18 @@ function WidgetMessage({
                   </div>
                   <p className="widget-match-especialidades">
                     <strong>Esp.:</strong>{' '}
-                    {profData.especialidades?.join?.(', ') || profData.especialidades || 'Não informadas'}
+                    {profData.especialidades?.join?.(', ') ||
+                      profData.especialidades ||
+                      'Não informadas'}
                   </p>
                   {isLoggedIn && (
                     <div className="widget-match-contato">
-                      <p><strong>E-mail:</strong> {profData.contato || 'Disponível no painel'}</p>
-                      <p><strong>Telefone:</strong> {profData.numero || 'Disponível no painel'}</p>
+                      <p>
+                        <strong>E-mail:</strong> {profData.contato || 'Disponível no painel'}
+                      </p>
+                      <p>
+                        <strong>Telefone:</strong> {profData.numero || 'Disponível no painel'}
+                      </p>
                     </div>
                   )}
                 </div>
@@ -554,31 +551,37 @@ function WidgetMessage({
           <span className="widget-slots-label">Horários disponíveis:</span>
         </div>
         <div className="widget-slots-list">
-          {Object.entries(porData).slice(0, 7).map(([data, slotsDoDia]) => (
-            <div key={data} className="widget-slots-day">
-              <div className="widget-slots-date">
-                {new Date(data).toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' })}
+          {Object.entries(porData)
+            .slice(0, 7)
+            .map(([data, slotsDoDia]) => (
+              <div key={data} className="widget-slots-day">
+                <div className="widget-slots-date">
+                  {new Date(data).toLocaleDateString('pt-BR', {
+                    weekday: 'long',
+                    day: 'numeric',
+                    month: 'long',
+                  })}
+                </div>
+                <div className="widget-slots-times">
+                  {slotsDoDia.slice(0, 5).map((slot) => (
+                    <button
+                      key={slot.horarioId || slot.dataHora}
+                      className="widget-slot-btn"
+                      onClick={() => {
+                        // Preencher input com linguagem natural para confirmação
+                        const naturalText = formatSlotNatural(slot);
+                        setInputValue(`quero agendar para ${naturalText}`);
+                      }}
+                    >
+                      {slot.hora}
+                    </button>
+                  ))}
+                  {slotsDoDia.length > 5 && (
+                    <span className="widget-slots-more">+{slotsDoDia.length - 5} mais</span>
+                  )}
+                </div>
               </div>
-              <div className="widget-slots-times">
-                {slotsDoDia.slice(0, 5).map((slot) => (
-                  <button
-                    key={slot.horarioId || slot.dataHora}
-                    className="widget-slot-btn"
-                    onClick={() => {
-                      // Preencher input com linguagem natural para confirmação
-                      const naturalText = formatSlotNatural(slot);
-                      setInputValue(`quero agendar para ${naturalText}`);
-                    }}
-                  >
-                    {slot.hora}
-                  </button>
-                ))}
-                {slotsDoDia.length > 5 && (
-                  <span className="widget-slots-more">+{slotsDoDia.length - 5} mais</span>
-                )}
-              </div>
-            </div>
-          ))}
+            ))}
         </div>
         <p className="widget-slots-hint">
           Clique no horário ou digite (ex: "terça às 14h", "amanhã 10h", "hoje 15:30")
@@ -602,22 +605,44 @@ function WidgetMessage({
     return (
       <div className="widget-agendamento-section">
         <div className="widget-agendamento-success">
-          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+          <svg
+            width="24"
+            height="24"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            aria-hidden="true"
+          >
             <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14" />
             <polyline points="22 4 12 14.01 9 11.01" />
           </svg>
           <h4>Agendamento Confirmado!</h4>
         </div>
         <div className="widget-agendamento-details">
-          <p><strong>Paciente:</strong> {agendamento.pacienteNome || 'Você'}</p>
-          <p><strong>Psicólogo:</strong> {agendamento.psicologoNome || `ID: ${agendamento.psicologoId}`}</p>
-          <p><strong>Data/Hora:</strong> {dataFormatada}</p>
-          <p><strong>Duração:</strong> {agendamento.duracaoMin || 50} minutos</p>
-          <p><strong>Status:</strong> {agendamento.status || 'AGENDADO'}</p>
-          <p><strong>ID do agendamento:</strong> #{agendamento.id}</p>
+          <p>
+            <strong>Paciente:</strong> {agendamento.pacienteNome || 'Você'}
+          </p>
+          <p>
+            <strong>Psicólogo:</strong>{' '}
+            {agendamento.psicologoNome || `ID: ${agendamento.psicologoId}`}
+          </p>
+          <p>
+            <strong>Data/Hora:</strong> {dataFormatada}
+          </p>
+          <p>
+            <strong>Duração:</strong> {agendamento.duracaoMin || 50} minutos
+          </p>
+          <p>
+            <strong>Status:</strong> {agendamento.status || 'AGENDADO'}
+          </p>
+          <p>
+            <strong>ID do agendamento:</strong> #{agendamento.id}
+          </p>
         </div>
         <p className="widget-agendamento-note">
-          O profissional receberá uma notificação. Lembre-se de comparecer com 10 minutos de antecedência.
+          O profissional receberá uma notificação. Lembre-se de comparecer com 10 minutos de
+          antecedência.
         </p>
         <button className="widget-btn-new-search" onClick={onNewSearch}>
           Nova Triagem
@@ -627,13 +652,13 @@ function WidgetMessage({
   };
 
   // Detecta se o agente está pedindo confirmação de agendamento
-  const isAskingConfirmation = !isUser && (
-    content.toLowerCase().includes('confirma') ||
-    content.toLowerCase().includes('confirmar') ||
-    content.toLowerCase().includes('confirmo') ||
-    (meta?.requerConfirmacao === true) ||
-    (action === 'mostrar_horarios' && slots && slots.length > 0)
-  );
+  const isAskingConfirmation =
+    !isUser &&
+    (content.toLowerCase().includes('confirma') ||
+      content.toLowerCase().includes('confirmar') ||
+      content.toLowerCase().includes('confirmo') ||
+      meta?.requerConfirmacao === true ||
+      (action === 'mostrar_horarios' && slots && slots.length > 0));
 
   return (
     <>
@@ -664,9 +689,8 @@ function WidgetMessage({
               <button
                 className="widget-btn-confirm"
                 onClick={() => {
-                  const confirmText = slots && slots.length > 0
-                    ? 'Sim, confirmo o agendamento'
-                    : 'Sim, confirmo';
+                  const confirmText =
+                    slots && slots.length > 0 ? 'Sim, confirmo o agendamento' : 'Sim, confirmo';
                   setInputValue(confirmText);
                   handleSubmit({ preventDefault: () => {} });
                 }}
@@ -697,15 +721,6 @@ function WidgetMessage({
           <div className="widget-message-time">{timeStr}</div>
         </div>
       </div>
-
-      {/* Modal de detalhes do profissional */}
-      <TriageProfessionalModal
-        professional={selectedProfessional}
-        isOpen={!!selectedProfessional}
-        onClose={() => setSelectedProfessional(null)}
-        isLoggedIn={isLoggedIn}
-        onViewSlots={() => {}}
-      />
     </>
   );
 }
