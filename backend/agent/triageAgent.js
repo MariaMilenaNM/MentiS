@@ -23,6 +23,70 @@ import { mensagemRepository } from '../repository/mensagemRepository.js';
 import { psicologoRepository } from '../repository/psicologoRepository.js';
 import { logger } from '../utils/logger.js';
 
+// ============================================
+// UTIL: Retry com backoff exponencial para rate limits
+// ============================================
+
+/**
+ * Executa uma função com retry e backoff exponencial
+ * @param {Function} fn - Função async para executar
+ * @param {Object} options - Opções de retry
+ * @returns {Promise<any>} Resultado da função
+ */
+async function withRetry(fn, options = {}) {
+  const {
+    maxRetries = 3,
+    baseDelay = 1000, // 1 segundo inicial
+    maxDelay = 30000, // 30 segundos máximo
+    backoffMultiplier = 2,
+    retryableErrors = [429, 500, 502, 503, 504],
+    onRetry = null,
+  } = options;
+
+  let lastError;
+
+  for (let attempt = 0; attempt <= maxRetries; attempt++) {
+    try {
+      return await fn();
+    } catch (error) {
+      lastError = error;
+
+      // Verificar se é erro rate limit (429) ou outros erros retryable
+      const status = error.status || error.response?.status || error.code;
+      const isRetryable = retryableErrors.includes(status) ||
+                          error.message?.includes('429') ||
+                          error.message?.includes('Too Many Requests') ||
+                          error.name === 'RateLimitCapacityError';
+
+      // Se não é retryable ou esgotou tentativas, lança erro
+      if (!isRetryable || attempt === maxRetries) {
+        throw error;
+      }
+
+      // Calcular delay com jitter
+      const delay = Math.min(
+        baseDelay * Math.pow(backoffMultiplier, attempt) + Math.random() * 1000,
+        maxDelay
+      );
+
+      logger.warn(`Rate limit atingido, tentando novamente em ${Math.round(delay)}ms`, {
+        attempt: attempt + 1,
+        maxRetries,
+        error: error.message,
+        status,
+      });
+
+      if (onRetry) {
+        onRetry(attempt + 1, delay, error);
+      }
+
+      await new Promise(resolve => setTimeout(resolve, delay));
+    }
+  }
+
+  throw lastError;
+}
+
 // Importar tools
 import {
   buscarPsicologosTool,
@@ -531,7 +595,19 @@ export async function runTriageAgent(input) {
     while (iterations < maxIterations) {
       iterations++;
 
-      const response = await llm.invoke(messages);
+      // Invocar LLM com retry para rate limits (429)
+      const response = await withRetry(
+        () => llm.invoke(messages),
+        {
+          maxRetries: 3,
+          baseDelay: 2000, // 2 segundos inicial
+          maxDelay: 30000,
+          backoffMultiplier: 2,
+          onRetry: (attempt, delay) => {
+            logger.info(`Retry LLM invocation (tentativa ${attempt}/3)`, { delay: `${delay}ms` });
+          },
+        }
+      );
 
       // Adicionar resposta do assistente ao histórico
       messages.push(response);
@@ -583,19 +659,22 @@ export async function runTriageAgent(input) {
       finalResponse = { content: 'Desculpe, tive um problema ao processar sua solicitação. Pode tentar novamente?', tool_calls: [] };
     }
 
+    // Remover formatação markdown bold (**texto**) da resposta final
+    const cleanContent = stripBoldMarkdown(finalResponse.content);
+
     // 4. Salvar resposta do agente no banco
     // Usar o usuarioId do psicólogo do sistema (27) como remetente das mensagens do agente
     const systemUsuarioId = 27;
-    if (conversaId && finalResponse.content) {
-      await saveMessage(conversaId, systemUsuarioId, finalResponse.content);
+    if (conversaId && cleanContent) {
+      await saveMessage(conversaId, systemUsuarioId, cleanContent);
     }
 
     // 5. Extrair informações estruturadas da resposta final (opcional)
-    const extracted = extractTriagemInfo(finalResponse.content, messages);
+    const extracted = extractTriagemInfo(cleanContent, messages);
 
     return {
       success: true,
-      resposta: finalResponse.content,
+      resposta: cleanContent,
       triagem: extracted.triagem,
       acao: extracted.acao,
       profissionais: extracted.profissionais || [],
@@ -627,6 +706,14 @@ function findToolByName(name) {
     agendar_horario: agendarHorarioTool,
   };
   return toolMap[name];
+}
+
+/**
+ * Remove formatação markdown bold (**texto**) de strings
+ */
+function stripBoldMarkdown(text) {
+  if (!text) return text;
+  return text.replace(/\*\*(.*?)\*\*/g, '$1');
 }
 
 /**
