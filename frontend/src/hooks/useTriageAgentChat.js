@@ -9,7 +9,9 @@ import {
   sendTriageAgentMessage,
   getTriageAgentHistory,
 } from '../services/triageAgentService.js';
-import { getToken, getPacienteLogado } from '../services/crudPaciente.js';
+import { getToken, getPacienteLogado, logout } from '../services/crudPaciente.js';
+
+const API_URL = import.meta.env.VITE_API_URL || 'http://127.0.0.1:5000';
 
 export function useTriageAgentChat() {
   const [messages, setMessages] = useState([]);
@@ -32,14 +34,42 @@ export function useTriageAgentChat() {
   const messagesEndRef = useRef(null);
   const messagesContainerRef = useRef(null);
   const isInitialized = useRef(false);
+  const resetInProgress = useRef(false);
+
+  // Verifica status de login
+  const checkLoginStatus = useCallback(() => {
+    const token = getToken();
+    const paciente = getPacienteLogado();
+    const loggedIn = !!token && !!paciente;
+    setIsLoggedIn(loggedIn);
+    setPacienteLogado(paciente);
+    return loggedIn;
+  }, []);
 
   // Verifica status de login na inicialização
   useEffect(() => {
-    const token = getToken();
-    const paciente = getPacienteLogado();
-    setIsLoggedIn(!!token && !!paciente);
-    setPacienteLogado(paciente);
-  }, []);
+    checkLoginStatus();
+  }, [checkLoginStatus]);
+
+  // Monitora mudanças no localStorage (logout em outra aba ou mesma aba)
+  useEffect(() => {
+    const handleStorageChange = (e) => {
+      if (e.key === 'token' || e.key === 'pacienteLogado') {
+        checkLoginStatus();
+      }
+    };
+
+    // Também verifica periodicamente (para logout na mesma aba)
+    const interval = setInterval(() => {
+      checkLoginStatus();
+    }, 2000);
+
+    window.addEventListener('storage', handleStorageChange);
+    return () => {
+      window.removeEventListener('storage', handleStorageChange);
+      clearInterval(interval);
+    };
+  }, [checkLoginStatus]);
 
   // Auto-scroll
   const scrollToBottom = useCallback(() => {
@@ -64,11 +94,20 @@ export function useTriageAgentChat() {
   useEffect(() => {
     if (!isLoggedIn) {
       isInitialized.current = false;
-      resetChat();
+      // Use a wrapper to properly handle async resetChat
+      const performReset = async () => {
+        await resetChat();
+      };
+      performReset();
     }
-  }, [isLoggedIn]);
+  }, [isLoggedIn, resetChat]);
 
   async function initializeAgent() {
+    // Aguardar qualquer reset em andamento completar
+    while (resetInProgress.current) {
+      await new Promise(resolve => setTimeout(resolve, 50));
+    }
+
     try {
       setError(null);
       const result = await initTriageAgent();
@@ -119,7 +158,7 @@ export function useTriageAgentChat() {
       id: `msg_${Date.now()}`,
       role: 'assistant',
       content:
-        'Olá! Sou o assistente de triagem da MentiS. Para te ajudar a encontrar o psicólogo ideal, me conte: **o que te traz à terapia hoje?** (ex: ansiedade, depressão, problemas de relacionamento, trauma, carreira, autoconhecimento, etc.)',
+        'Olá! Sou o assistente de triagem da MentiS. Para te ajudar a encontrar o psicólogo ideal, me conte: o que te traz à terapia hoje? (ex: ansiedade, depressão, problemas de relacionamento, trauma, carreira, autoconhecimento, etc.)',
       timestamp: new Date().toISOString(),
     };
     setMessages([initialMsg]);
@@ -127,7 +166,28 @@ export function useTriageAgentChat() {
     setTriagem({ motivacao: null, modalidade: null, preco: null, urgencia: null });
   }
 
-  function resetChat() {
+  async function resetChat() {
+    resetInProgress.current = true;
+    try {
+      // Limpar histórico no backend se logado e tem conversaId
+      if (isLoggedIn && conversaId) {
+        try {
+          const token = localStorage.getItem('token');
+          await fetch(`${API_URL}/triage-agent/conversation`, {
+            method: 'DELETE',
+            headers: {
+              'Content-Type': 'application/json',
+              ...(token ? { Authorization: `Bearer ${token}` } : {}),
+            },
+          });
+        } catch (err) {
+          console.warn('Erro ao limpar histórico no backend:', err);
+        }
+      }
+    } finally {
+      resetInProgress.current = false;
+    }
+
     setMessages([]);
     setConversaId(null);
     setTriagem({ motivacao: null, modalidade: null, preco: null, urgencia: null });

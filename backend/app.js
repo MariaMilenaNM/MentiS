@@ -12,7 +12,6 @@ import crudAgendamento from './crudnode/crudAgendamentoRotas.js';
 import crudConversa from './crudnode/crudConversaRotas.js';
 import authRoutes from './crudnode/authRotas.js';
 import ragRoutes from './crudnode/ragRotas.js';
-import crudTriage from './crudnode/crudTriageRotas.js';
 import crudTriageAgent from './crudnode/crudTriageAgentRotas.js';
 import { initializeRAG } from './rag/index.js';
 import { indexValidatedPsychologists } from './rag/indexer.js';
@@ -95,9 +94,6 @@ app.use('/horarios', crudHorario);
 app.use('/agendamentos', agendamentoLimiter, crudAgendamento);
 app.use('/conversas', chatLimiter, crudConversa);
 app.use('/rag', ragRoutes);
-
-// Rota de triagem/RAG (busca semântica simples)
-app.use('/triage', chatLimiter, crudTriage);
 
 // Rota de triagem/LangChain Agent (chat inteligente com memória)
 app.use('/triage-agent', chatLimiter, crudTriageAgent);

@@ -29,7 +29,7 @@ const ModalidadeEnum = ['ONLINE', 'PRESENCIAL', 'HIBRIDO'];
 const BuscarPsicologosSchema = z.object({
   query: z.string().describe('Texto da busca em linguagem natural (ex: "ansiedade TCC online")'),
   motivacao: z.string().optional().describe('Motivação da busca (ex: ansiedade, depressão, relacionamento)'),
-  modalidade: z.string().optional().describe('Modalidade preferida (ONLINE, PRESENCIAL ou HIBRIDO)'),
+  modalidade: z.string().nullable().optional().describe('Modalidade preferida (ONLINE, PRESENCIAL ou HIBRIDO)'),
   precoMax: z.number().optional().describe('Preço máximo por sessão em reais'),
   especialidade: z.string().optional().describe('Especialidade desejada (ex: TCC, EMDR, Psicanálise)'),
   topK: z.number().default(5).describe('Número máximo de resultados'),
@@ -42,11 +42,11 @@ const ConsultarHorariosSchema = z.object({
   dataFim: z.string().optional().describe('Data fim no formato ISO (ex: 2026-12-23), padrão: 30 dias'),
 });
 
-// Schema para agendar horário
+// Schema para agendar horário - aceita dataHora em formato flexível
 const AgendarHorarioSchema = z.object({
   pacienteId: z.number().describe('ID do paciente'),
   psicologoId: z.number().describe('ID do psicólogo'),
-  dataHora: z.string().describe('Data e hora no formato ISO (ex: 2026-11-23T14:00:00.000Z)'),
+  dataHora: z.string().describe('Data e hora (ex: "2026-11-23T14:00:00.000Z", "2026-11-23 14:00", "terça às 14h", "amanhã 10h")'),
   horarioId: z.number().optional().describe('ID do horário recorrente (opcional)'),
   duracaoMin: z.number().default(50).describe('Duração em minutos (padrão: 50)'),
   observacoes: z.string().optional().describe('Observações para o agendamento'),
@@ -80,6 +80,7 @@ function formatPsicologosResponse(results, triagem) {
     return {
       texto: 'Não encontrei profissionais com esse perfil no momento. Poderia ajustar os critérios de busca?',
       psicologos: [],
+      proximaPergunta: 'Tente descrever de outra forma (ex: ansiedade online, depressão presencial, terapia de casal).',
     };
   }
 
@@ -99,26 +100,30 @@ function formatPsicologosResponse(results, triagem) {
     matchReasons: generateMatchReasons(triagem, r.metadata),
   }));
 
-  let texto = `Encontrei **${psicologos.length} profissional${psicologos.length !== 1 ? 'is' : ''}** compatível${psicologos.length !== 1 ? 'eis' : ''}`;
+  let texto = `Encontrei ${psicologos.length} profissional${psicologos.length !== 1 ? 'is' : ''} compatível${psicologos.length !== 1 ? 'eis' : ''}`;
 
-  if (triagem?.motivacao) texto += ` para **${triagem.motivacao}**`;
-  if (triagem?.modalidade) texto += ` na modalidade **${triagem.modalidade}**`;
-  if (triagem?.precoMax) texto += ` com orçamento até **R$ ${triagem.precoMax}**`;
+  if (triagem?.motivacao) texto += ` para ${triagem.motivacao}`;
+  if (triagem?.modalidade) texto += ` na modalidade ${triagem.modalidade}`;
+  if (triagem?.precoMax) texto += ` com orçamento até R$ ${triagem.precoMax}`;
   texto += ':\n\n';
 
   psicologos.slice(0, 3).forEach((p) => {
-    texto += `${p.rank}. **${p.nome}** (CRP: ${p.crp})\n`;
-    texto += `   💡 ${p.abordagem} | ${p.especialidades?.join(', ') || 'Especialidades não informadas'}\n`;
-    texto += `   💻 ${p.modalidade} | 💰 R$ ${p.preco?.toFixed(2) || 'Não informado'}/sessão`;
-    if (p.cidade && p.estado) texto += ` | 📍 ${p.cidade}/${p.estado}`;
-    texto += ` | 🎯 ${(p.score * 100).toFixed(0)}% match\n`;
-    if (p.matchReasons?.length) texto += `   ✨ ${p.matchReasons.join(' • ')}\n`;
+    texto += `${p.rank}. ${p.nome} (CRP: ${p.crp})\n`;
+    texto += `   ${p.abordagem} | ${p.especialidades?.join(', ') || 'Especialidades não informadas'}\n`;
+    texto += `   ${p.modalidade} | R$ ${p.preco?.toFixed(2) || 'Não informado'}/sessão`;
+    if (p.cidade && p.estado) texto += ` | ${p.cidade}/${p.estado}`;
+    texto += ` | ${(p.score * 100).toFixed(0)}% match\n`;
+    if (p.matchReasons?.length) texto += `   ${p.matchReasons.join(' • ')}\n`;
     texto += '\n';
   });
 
-  texto += 'Gostaria de ver os horários disponíveis de algum deles?';
+  texto += 'Gostaria de ver os horários de algum deles? Digite o número (1, 2, 3) ou clique no profissional para ver detalhes e agendar.';
 
-  return { texto, psicologos };
+  return {
+    texto,
+    psicologos,
+    proximaPergunta: 'Digite 1, 2 ou 3 para ver horários, ou clique no profissional.',
+  };
 }
 
 /**
@@ -161,6 +166,7 @@ function formatHorariosResponse(slots, psicologoNome) {
     return {
       texto: `Não há horários disponíveis para ${psicologoNome} no período solicitado.`,
       slots: [],
+      proximaPergunta: 'Tente outro profissional ou ajuste o período de busca.',
     };
   }
 
@@ -171,13 +177,13 @@ function formatHorariosResponse(slots, psicologoNome) {
     porData[slot.data].push(slot);
   });
 
-  let texto = `Horários disponíveis para **${psicologoNome}**:\n\n`;
+  let texto = `Horários disponíveis para ${psicologoNome}:\n\n`;
 
   Object.entries(porData).slice(0, 7).forEach(([data, slotsDoDia]) => {
     const dataFormatada = new Date(data).toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' });
-    texto += `📅 **${dataFormatada}**:\n`;
+    texto += `${dataFormatada}:\n`;
     slotsDoDia.slice(0, 5).forEach((slot) => {
-      texto += `   🕐 ${slot.hora} (horarioId: ${slot.horarioId})\n`;
+      texto += `   ${slot.hora}\n`;
     });
     if (slotsDoDia.length > 5) {
       texto += `   ... e mais ${slotsDoDia.length - 5} horários\n`;
@@ -185,9 +191,13 @@ function formatHorariosResponse(slots, psicologoNome) {
     texto += '\n';
   });
 
-  texto += 'Qual horário você prefere? Responda com a data e hora desejada (ex: "2026-11-25T14:00:00.000Z") para eu agendar.';
+  texto += 'Qual horário você prefere? Responda com a data e hora (ex: "terça às 14h", "2026-11-25 14:00", "amanhã 10h").';
 
-  return { texto, slots };
+  return {
+    texto,
+    slots,
+    proximaPergunta: 'Digite o horário desejado (ex: terça às 14h, 2026-11-25 14:00, amanhã 10h).',
+  };
 }
 
 /**
@@ -203,14 +213,14 @@ function formatAgendamentoResponse(agendamento, psicologoNome, pacienteNome) {
   });
 
   return {
-    texto: `✅ **Agendamento confirmado!**\n\n` +
-      `📋 **Detalhes:**\n` +
-      `   👤 Paciente: ${pacienteNome}\n` +
-      `   👨‍⚕️ Psicólogo: ${psicologoNome}\n` +
-      `   📅 Data/Hora: ${dataFormatada}\n` +
-      `   ⏱️ Duração: ${agendamento.duracaoMin} minutos\n` +
-      `   📍 Status: ${agendamento.status}\n` +
-      `   🆔 ID do agendamento: #${agendamento.id}\n\n` +
+    texto: `Agendamento confirmado!\n\n` +
+      `Detalhes:\n` +
+      `   Paciente: ${pacienteNome}\n` +
+      `   Psicólogo: ${psicologoNome}\n` +
+      `   Data/Hora: ${dataFormatada}\n` +
+      `   Duração: ${agendamento.duracaoMin} minutos\n` +
+      `   Status: ${agendamento.status}\n` +
+      `   ID do agendamento: #${agendamento.id}\n\n` +
       `O profissional receberá uma notificação. Lembre-se de comparecer com 10 minutos de antecedência.`,
     agendamento: {
       id: agendamento.id,
@@ -220,7 +230,84 @@ function formatAgendamentoResponse(agendamento, psicologoNome, pacienteNome) {
       psicologoId: agendamento.psicologoId,
       pacienteId: agendamento.pacienteId,
     },
+    proximaPergunta: 'Agendamento confirmado! Deseja fazer nova busca?',
   };
+}
+
+/**
+ * Parse de data/hora em linguagem natural para português
+ * Aceita: ISO, "2026-11-23 14:00", "terça às 14h", "amanhã 10h", "quinta 15:30"
+ */
+function parseNaturalDateTime(input, referenceDate = new Date()) {
+  const text = input.toLowerCase().trim();
+  const now = new Date(referenceDate);
+  now.setHours(0, 0, 0, 0);
+
+  // 1. Tentar ISO primeiro
+  const isoMatch = text.match(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}/);
+  if (isoMatch) {
+    const date = new Date(text);
+    if (!isNaN(date.getTime())) return date.toISOString();
+  }
+
+  // 2. "YYYY-MM-DD HH:MM" ou "YYYY-MM-DD HH:MM:SS"
+  const dateTimeMatch = text.match(/^(\d{4}-\d{2}-\d{2})[\sT](\d{2}:\d{2})(?::\d{2})?/);
+  if (dateTimeMatch) {
+    const date = new Date(`${dateTimeMatch[1]}T${dateTimeMatch[2]}:00`);
+    if (!isNaN(date.getTime())) return date.toISOString();
+  }
+
+  // 3. "DD/MM/YYYY HH:MM"
+  const brDateTimeMatch = text.match(/^(\d{2})\/(\d{2})\/(\d{4})[\sT](\d{2}:\d{2})/);
+  if (brDateTimeMatch) {
+    const date = new Date(`${brDateTimeMatch[3]}-${brDateTimeMatch[2]}-${brDateTimeMatch[1]}T${brDateTimeMatch[4]}:00`);
+    if (!isNaN(date.getTime())) return date.toISOString();
+  }
+
+  // 4. Dias da semana em português
+  const diasSemana = {
+    'domingo': 0, 'segunda': 1, 'terça': 2, 'terca': 2,
+    'quarta': 3, 'quinta': 4, 'sexta': 5, 'sábado': 6, 'sabado': 6,
+    'hoje': -1, 'amanhã': -2, 'amanha': -2
+  };
+
+  // "terça às 14h", "quinta 15:30", "amanhã 10h"
+  const diaHoraMatch = text.match(/^(hoje|amanhã|amanha|segunda|terça|terca|quarta|quinta|sexta|sábado|sabado|domingo)\s*(?:ás|as|às|as|)\s*(\d{1,2})(?::(\d{2}))?h?/);
+  if (diaHoraMatch) {
+    const diaTexto = diaHoraMatch[1];
+    const hora = parseInt(diaHoraMatch[2]);
+    const minuto = parseInt(diaHoraMatch[3] || '0');
+
+    let targetDate = new Date(now);
+
+    if (diaTexto === 'hoje') {
+      targetDate = new Date(now);
+    } else if (diaTexto === 'amanhã' || diaTexto === 'amanha') {
+      targetDate.setDate(now.getDate() + 1);
+    } else {
+      const targetDay = diasSemana[diaTexto];
+      const currentDay = now.getDay();
+      let diff = targetDay - currentDay;
+      if (diff <= 0) diff += 7; // Próxima semana se já passou
+      targetDate.setDate(now.getDate() + diff);
+    }
+
+    targetDate.setHours(hora, minuto, 0, 0);
+    if (targetDate > new Date()) return targetDate.toISOString();
+  }
+
+  // 5. Apenas hora (assumir hoje ou amanhã se já passou)
+  const horaMatch = text.match(/^(\d{1,2})(?::(\d{2}))?h?$/);
+  if (horaMatch) {
+    const hora = parseInt(horaMatch[1]);
+    const minuto = parseInt(horaMatch[2] || '0');
+    const targetDate = new Date(now);
+    targetDate.setHours(hora, minuto, 0, 0);
+    if (targetDate <= new Date()) targetDate.setDate(targetDate.getDate() + 1);
+    return targetDate.toISOString();
+  }
+
+  return null; // Não conseguiu parsear
 }
 
 // ============================================
@@ -243,6 +330,7 @@ export const buscarPsicologosTool = tool(
           success: false,
           error: 'Modalidade inválida',
           texto: 'Modalidade deve ser ONLINE, PRESENCIAL ou HIBRIDO.',
+          proximaPergunta: 'Informe a modalidade: ONLINE, PRESENCIAL ou HIBRIDO.',
         });
       }
 
@@ -258,7 +346,7 @@ export const buscarPsicologosTool = tool(
 
       const results = await retrieve(searchQuery, filters, {
         topK: input.topK,
-        minSimilarity: 0.1
+        minSimilarity: 0.3
       });
 
       // Formatar resposta
@@ -277,6 +365,7 @@ export const buscarPsicologosTool = tool(
         texto: response.texto,
         psicologos: response.psicologos,
         triagem,
+        proximaPergunta: response.proximaPergunta,
       });
     } catch (error) {
       logger.error('Erro na tool buscar_psicologos', { error: error.message, input });
@@ -284,6 +373,7 @@ export const buscarPsicologosTool = tool(
         success: false,
         error: 'Erro ao buscar psicólogos',
         texto: 'Ocorreu um erro ao buscar profissionais. Tente novamente.',
+        proximaPergunta: 'Tente novamente em um momento.',
       });
     }
   },
@@ -310,6 +400,7 @@ export const consultarHorariosTool = tool(
           success: false,
           error: 'Psicólogo não encontrado',
           texto: 'Profissional não encontrado.',
+          proximaPergunta: 'Tente outro profissional.',
         });
       }
 
@@ -324,6 +415,7 @@ export const consultarHorariosTool = tool(
           success: true,
           texto: `O profissional ${psicologo.nome} não possui horários cadastrados no momento.`,
           slots: [],
+          proximaPergunta: 'Tente outro profissional.',
         });
       }
 
@@ -396,6 +488,7 @@ export const consultarHorariosTool = tool(
           nome: psicologo.nome,
           crp: psicologo.crp,
         },
+        proximaPergunta: response.proximaPergunta,
       });
     } catch (error) {
       logger.error('Erro na tool consultar_horarios', { error: error.message, input });
@@ -403,6 +496,7 @@ export const consultarHorariosTool = tool(
         success: false,
         error: 'Erro ao consultar horários',
         texto: 'Ocorreu um erro ao buscar horários disponíveis. Tente novamente.',
+        proximaPergunta: 'Tente novamente em um momento.',
       });
     }
   },
@@ -427,10 +521,23 @@ export const agendarHorarioTool = tool(
         return JSON.stringify({
           success: false,
           error: 'Confirmação explícita necessária',
-          texto: '⚠️ Para agendar, preciso da sua confirmação explícita. Por favor, responda "Sim, quero agendar este horário" ou "Confirmo o agendamento".',
+          texto: 'Para agendar, preciso da sua confirmação explícita. Por favor, responda "Sim, quero agendar este horário" ou "Confirmo o agendamento".',
           requerConfirmacao: true,
+          proximaPergunta: 'Responda "Sim, confirmo" para agendar.',
         });
       }
+
+      // Parse flexível de dataHora (aceita linguagem natural)
+      let dataHoraISO = parseNaturalDateTime(input.dataHora);
+      if (!dataHoraISO) {
+        return JSON.stringify({
+          success: false,
+          error: 'Formato de data/hora inválido',
+          texto: 'Não consegui entender a data e hora. Use formatos como: "terça às 14h", "2026-11-25 14:00", "amanhã 10h", ou ISO completo.',
+          proximaPergunta: 'Informe a data e hora (ex: terça às 14h, 2026-11-25 14:00, amanhã 10h).',
+        });
+      }
+      const dataHora = new Date(dataHoraISO);
 
       // Buscar dados do paciente
       const paciente = await pacienteRepository.findById(input.pacienteId);
@@ -439,6 +546,7 @@ export const agendarHorarioTool = tool(
           success: false,
           error: 'Paciente não encontrado',
           texto: 'Perfil de paciente não encontrado.',
+          proximaPergunta: 'Verifique seu login.',
         });
       }
 
@@ -449,12 +557,11 @@ export const agendarHorarioTool = tool(
           success: false,
           error: 'Psicólogo não encontrado',
           texto: 'Profissional não encontrado.',
+          proximaPergunta: 'Tente outro profissional.',
         });
       }
 
       // Verificar se o horário está disponível
-      const dataHora = new Date(input.dataHora);
-
       // Se horarioId fornecido, verificar
       if (input.horarioId) {
         const horario = await horarioRepository.findById(input.horarioId);
@@ -463,6 +570,7 @@ export const agendarHorarioTool = tool(
             success: false,
             error: 'Horário inválido',
             texto: 'O horário selecionado não é válido para este profissional.',
+            proximaPergunta: 'Escolha outro horário.',
           });
         }
         if (!horario.ativo) {
@@ -470,6 +578,29 @@ export const agendarHorarioTool = tool(
             success: false,
             error: 'Horário indisponível',
             texto: 'Este horário não está mais disponível.',
+            proximaPergunta: 'Escolha outro horário.',
+          });
+        }
+      } else {
+        // Verificar disponibilidade direta pelo dataHora
+        const agendamentos = await agendamentoRepository.findAll({
+          psicologoId: input.psicologoId,
+          dataInicio: new Date(dataHora.getTime() - 24 * 60 * 60 * 1000).toISOString(),
+          dataFim: new Date(dataHora.getTime() + 24 * 60 * 60 * 1000).toISOString(),
+        });
+
+        const horarioOcupado = (agendamentos || []).some(
+          a => a.status !== 'CANCELADO_PACIENTE' &&
+               a.status !== 'CANCELADO_PSICOLOGO' &&
+               new Date(a.dataHora).getTime() === dataHora.getTime()
+        );
+
+        if (horarioOcupado) {
+          return JSON.stringify({
+            success: false,
+            error: 'Horário já agendado',
+            texto: 'Este horário já foi agendado por outro paciente. Por favor, escolha outro horário.',
+            proximaPergunta: 'Escolha outro horário disponível.',
           });
         }
       }
@@ -491,6 +622,7 @@ export const agendarHorarioTool = tool(
         success: true,
         texto: response.texto,
         agendamento: response.agendamento,
+        proximaPergunta: response.proximaPergunta,
       });
     } catch (error) {
       logger.error('Erro na tool agendar_horario', { error: error.message, input });
@@ -499,7 +631,8 @@ export const agendarHorarioTool = tool(
         return JSON.stringify({
           success: false,
           error: 'Horário já agendado',
-          texto: '❌ Este horário já foi agendado por outro paciente. Por favor, escolha outro horário.',
+          texto: 'Este horário já foi agendado por outro paciente. Por favor, escolha outro horário.',
+          proximaPergunta: 'Escolha outro horário disponível.',
         });
       }
 
@@ -507,12 +640,13 @@ export const agendarHorarioTool = tool(
         success: false,
         error: 'Erro ao agendar',
         texto: 'Ocorreu um erro ao criar o agendamento. Tente novamente ou entre em contato com o suporte.',
+        proximaPergunta: 'Tente novamente em um momento.',
       });
     }
   },
   {
     name: 'agendar_horario',
-    description: 'Agenda uma sessão com um psicólogo. REQUER confirmação explícita do paciente (confirmacaoExplicita: true). Use apenas após o paciente confirmar que deseja agendar.',
+    description: 'Agenda uma sessão com um psicólogo. REQUER confirmação explícita do paciente (confirmacaoExplicita: true). Aceita data/hora em linguagem natural (ex: "terça às 14h", "amanhã 10h", "2026-11-25 14:00"). Use apenas após o paciente confirmar que deseja agendar.',
     schema: AgendarHorarioSchema,
   }
 );

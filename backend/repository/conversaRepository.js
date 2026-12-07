@@ -110,4 +110,27 @@ export const conversaRepository = {
       throw new Error(`Erro ao atualizar atividade da conversa: ${error.message}`);
     }
   },
+
+  // Deletar todas as mensagens de uma conversa (usado para limpar histórico de triagem)
+  deleteMensagens: async (conversaId) => {
+    try {
+      return await prisma.mensagem.deleteMany({
+        where: { conversaId },
+      });
+    } catch (error) {
+      throw new Error(`Erro ao deletar mensagens da conversa: ${error.message}`);
+    }
+  },
+
+  // Deletar conversa e suas mensagens (para triagem)
+  delete: async (conversaId) => {
+    try {
+      // Primeiro deletar mensagens (cascade não configurado no schema)
+      await prisma.mensagem.deleteMany({ where: { conversaId } });
+      // Depois deletar a conversa
+      return await prisma.conversa.delete({ where: { id: conversaId } });
+    } catch (error) {
+      throw new Error(`Erro ao deletar conversa: ${error.message}`);
+    }
+  },
 };

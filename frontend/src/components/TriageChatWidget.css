@@ -659,6 +659,99 @@
   background: #a8c0d8;
 }
 
+/* ============================================
+   NOVOS ESTILOS - Quick Pick Buttons
+   ============================================ */
+
+.widget-quick-pick {
+  margin: 8px 0;
+  padding: 0 2px;
+}
+
+.widget-quick-label {
+  display: block;
+  font-size: 10px;
+  font-weight: 600;
+  color: #5a6a7a;
+  text-transform: uppercase;
+  letter-spacing: 0.3px;
+  margin-bottom: 6px;
+}
+
+.widget-quick-buttons {
+  display: flex;
+  gap: 6px;
+}
+
+.widget-quick-btn {
+  width: 28px;
+  height: 28px;
+  border: none;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #4a90d9 0%, #357abd 100%);
+  color: white;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.2s;
+  flex-shrink: 0;
+}
+
+.widget-quick-btn:hover {
+  transform: scale(1.1);
+  box-shadow: 0 4px 12px rgba(74, 144, 217, 0.3);
+}
+
+.widget-quick-btn:focus-visible {
+  outline: 3px solid #4a90d9;
+  outline-offset: 2px;
+}
+
+/* Confirmation Actions */
+.widget-confirmation-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid #e8eef5;
+}
+
+.widget-btn-confirm,
+.widget-btn-cancel {
+  flex: 1;
+  padding: 10px 14px;
+  border: none;
+  border-radius: 8px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.widget-btn-confirm {
+  background: linear-gradient(135deg, #4a90d9 0%, #357abd 100%);
+  color: white;
+}
+
+.widget-btn-confirm:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px rgba(74, 144, 217, 0.3);
+}
+
+.widget-btn-cancel {
+  background: #f0f4f8;
+  color: #5a6a7a;
+  border: 1px solid #d0dce8;
+}
+
+.widget-btn-cancel:hover {
+  background: #e3eef9;
+  border-color: #a8c0d8;
+}
+
 /* Responsivo */
 @media (max-width: 480px) {
   .triage-widget-panel {

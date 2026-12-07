@@ -94,44 +94,75 @@ class MockLLM {
     };
   }
 
+  // Extrai estado da triagem do histórico completo da conversa
+  extractTriagemState(messages) {
+    let motivacao = null;
+    let modalidade = null;
+    let preco = null;
+
+    // Percorre TODAS as mensagens do usuário (human) para extrair estado
+    for (const msg of messages) {
+      if (!msg) continue;
+      const role = msg.role || (msg._getType && msg._getType());
+      const content = msg.content || '';
+
+      // Só processa mensagens do usuário (human)
+      if (role === 'user' || role === 'human') {
+        const lower = content.toLowerCase();
+
+        // Extrai motivacao se ainda não tem
+        if (!motivacao) {
+          if (lower.includes('ansiedade') || lower.includes('ansioso') || lower.includes('estresse')) motivacao = 'Ansiedade/Estresse';
+          else if (lower.includes('depressão') || lower.includes('depressao') || lower.includes('triste')) motivacao = 'Depressão';
+          else if (lower.includes('relacionamento') || lower.includes('casal') || lower.includes('conjugal')) motivacao = 'Relacionamento';
+          else if (lower.includes('trauma') || lower.includes('ptsd') || lower.includes('emdr')) motivacao = 'Trauma';
+          else if (lower.includes('carreira') || lower.includes('trabalho') || lower.includes('profiss')) motivacao = 'Carreira';
+          else if (lower.includes('infantil') || lower.includes('criança') || lower.includes('crianca') || lower.includes('tdah') || lower.includes('autismo')) motivacao = 'Infantil/Adolescente';
+        }
+
+        // Extrai modalidade se ainda não tem
+        if (!modalidade) {
+          if (lower.includes('online') || lower.includes('remota') || lower.includes('vídeo') || lower.includes('video')) modalidade = 'ONLINE';
+          else if (lower.includes('presencial') || lower.includes('presencial')) modalidade = 'PRESENCIAL';
+          else if (lower.includes('híbrido') || lower.includes('hibrido')) modalidade = 'HIBRIDO';
+        }
+
+        // Extrai preco se ainda não tem
+        if (!preco) {
+          const precoMatch = content.match(/(?:até|até|máximo|maximo|máx|max)\s*[R$]?\s*(\d+)/i);
+          if (precoMatch) preco = `Até R$ ${precoMatch[1]}`;
+          else if (lower.includes('acessível') || lower.includes('acessivel') || lower.includes('barato') || lower.includes('econômico') || lower.includes('economico')) preco = 'Acessível';
+          else if (lower.includes('premium') || lower.includes('caro') || lower.includes('alto')) preco = 'Premium';
+        }
+      }
+    }
+
+    return { motivacao, modalidade, preco };
+  }
+
   async invoke(messages) {
     const lastMessage = messages[messages.length - 1];
     const content = lastMessage?.content || '';
 
     // Verificar se há tool calls na mensagem anterior (AIMessage com tool_calls)
-    const hasToolCalls = messages.some(m => m.tool_calls && m.tool_calls.length > 0);
+    // Suporta tanto objeto simples quanto LangChain AIMessage
+    const hasToolCalls = messages.some(m => {
+      if (!m) return false;
+      // LangChain AIMessage tem tool_calls
+      if (m.tool_calls && Array.isArray(m.tool_calls) && m.tool_calls.length > 0) return true;
+      // Objeto simples
+      if (m.tool_calls && Array.isArray(m.tool_calls) && m.tool_calls.length > 0) return true;
+      return false;
+    });
 
     // Se há resultados de tools, processar e gerar resposta final
     if (hasToolCalls) {
       return this.processToolResults(messages);
     }
 
-    // Simula extração de critérios de triagem e decisão de tool
+    // Extrai estado do histórico COMPLETO da conversa
+    const { motivacao, modalidade, preco } = this.extractTriagemState(messages);
     const lower = content.toLowerCase();
-
-    let motivacao = null;
-    if (lower.includes('ansiedade') || lower.includes('ansioso') || lower.includes('estresse')) motivacao = 'Ansiedade/Estresse';
-    else if (lower.includes('depressão') || lower.includes('depressao') || lower.includes('triste')) motivacao = 'Depressão';
-    else if (lower.includes('relacionamento') || lower.includes('casal') || lower.includes('conjugal')) motivacao = 'Relacionamento';
-    else if (lower.includes('trauma') || lower.includes('ptsd') || lower.includes('emdr')) motivacao = 'Trauma';
-    else if (lower.includes('carreira') || lower.includes('trabalho') || lower.includes('profiss')) motivacao = 'Carreira';
-    else if (lower.includes('infantil') || lower.includes('criança') || lower.includes('crianca') || lower.includes('tdah') || lower.includes('autismo')) motivacao = 'Infantil/Adolescente';
-
-    let modalidade = null;
-    if (lower.includes('online') || lower.includes('remota') || lower.includes('vídeo') || lower.includes('video')) modalidade = 'ONLINE';
-    else if (lower.includes('presencial') || lower.includes('presencial')) modalidade = 'PRESENCIAL';
-    else if (lower.includes('híbrido') || lower.includes('hibrido')) modalidade = 'HIBRIDO';
-
-    let preco = null;
-    const precoMatch = content.match(/(?:até|até|máximo|maximo|máx|max)\s*[R$]?\s*(\d+)/i);
-    if (precoMatch) preco = `Até R$ ${precoMatch[1]}`;
-    else if (lower.includes('acessível') || lower.includes('acessivel') || lower.includes('barato') || lower.includes('econômico') || lower.includes('economico')) preco = 'Acessível';
-    else if (lower.includes('premium') || lower.includes('caro') || lower.includes('alto')) preco = 'Premium';
-
-    // urgencia é extraída mas não usada no mock - mantida para compatibilidade futura
-    // let urgencia = null;
-    // if (lower.includes('urgente') || lower.includes('hoje') || lower.includes('agora') || lower.includes('imediat')) urgencia = 'Alta';
-    // else if (lower.includes('esta semana') || lower.includes('essa semana') || lower.includes('breve')) urgencia = 'Média';
 
     // Decidir qual tool chamar baseado no contexto
     // Se o usuário está pedindo horários de um psicólogo específico
@@ -145,6 +176,16 @@ class MockLLM {
           dataFim: undefined,
         });
       }
+    }
+
+    // Seleção de profissional por número (1, 2, 3) ou texto
+    if (/^[1-3]$/.test(content.trim()) || lower.includes('quero o primeiro') || lower.includes('quero o segundo') || lower.includes('quero o terceiro') || lower.includes('quero o 1') || lower.includes('quero o 2') || lower.includes('quero o 3')) {
+      // O MockLLM não tem acesso aos profissionais da conversa anterior
+      // Retorna uma resposta pedindo para o usuário especificar
+      return {
+        content: 'Para ver os horários, preciso saber qual profissional você escolheu. Digite o nome do profissional ou "quero o primeiro", "quero o segundo", etc.',
+        tool_calls: [],
+      };
     }
 
     // Se o usuário está confirmando agendamento
@@ -162,34 +203,42 @@ class MockLLM {
       }
     }
 
-    // Se tem info suficiente para buscar psicólogos
-    if (motivacao || modalidade || preco) {
-      return this.createToolCall('buscar_psicologos', {
+    // Fluxo sequencial: motivacao -> modalidade -> preco (opcional) -> busca
+    // Só busca se tiver motivacao E modalidade
+    if (motivacao && modalidade) {
+      // Tem motivacao e modalidade - pode buscar (preco é opcional)
+      const args = {
         query: content,
         motivacao,
-        modalidade,
         precoMax: preco ? this.parsePrecoMax(preco) : undefined,
         topK: 5,
-      });
+      };
+      // Só adiciona modalidade se tiver valor
+      if (modalidade) {
+        args.modalidade = modalidade;
+      }
+      return this.createToolCall('buscar_psicologos', args);
     }
 
-    // Caso contrário, responder perguntando mais detalhes
+    // Caso contrário, responder perguntando mais detalhes (fluxo sequencial)
     let resposta = '';
     if (!motivacao) {
-      resposta = 'Olá! Sou o assistente de triagem da MentiS. Para te ajudar a encontrar o psicólogo ideal, me conte: **o que te traz à terapia hoje?** (ex: ansiedade, depressão, problemas de relacionamento, trauma, carreira, etc.)';
+      resposta = 'Ola! Sou o assistente de triagem da MentiS. Para te ajudar a encontrar o psicólogo ideal, me conte: o que te traz a terapia hoje? (ex: ansiedade, depressão, problemas de relacionamento, trauma, carreira, etc.)';
     } else if (!modalidade) {
-      resposta = `Entendi que você busca ajuda para **${motivacao}**. **Qual modalidade você prefere?** (Online, Presencial ou Híbrido)`;
-    } else if (!preco) {
-      resposta = `Entendido: **${motivacao}** na modalidade **${modalidade}**. **Qual sua faixa de preço por sessão?** (ex: até R$ 150, acessível, médio, premium)`;
+      resposta = `Entendi que você busca ajuda para ${motivacao}. Qual modalidade você prefere? (Online, Presencial ou Híbrido)`;
     } else {
-      resposta = `Perfeito! Resumo do seu perfil:\n- **Motivação:** ${motivacao}\n- **Modalidade:** ${modalidade}\n- **Preço:** ${preco}\n\nVou buscar profissionais compatíveis...`;
-      return this.createToolCall('buscar_psicologos', {
+      // Tem motivacao e modalidade, mas chegou aqui porque não entrou no if acima
+      // (caso edge) - buscar mesmo assim
+      const args = {
         query: content,
         motivacao,
-        modalidade,
-        precoMax: this.parsePrecoMax(preco),
+        precoMax: preco ? this.parsePrecoMax(preco) : undefined,
         topK: 5,
-      });
+      };
+      if (modalidade) {
+        args.modalidade = modalidade;
+      }
+      return this.createToolCall('buscar_psicologos', args);
     }
 
     return {
@@ -212,23 +261,32 @@ class MockLLM {
   async processToolResults(messages) {
     // As tools já foram executadas pelo loop em runTriageAgent
     // Aqui apenas processamos os resultados que já estão nas messages como ToolMessage
-    const toolMessages = messages.filter(m => m.role === 'tool');
+    const toolMessages = messages.filter(m => m && m.role === 'tool');
 
     // Gerar resposta baseada nos resultados das tools
     let respostaFinal = '';
     for (const toolMsg of toolMessages) {
+      if (!toolMsg || !toolMsg.content) continue;
+
       try {
         const parsed = JSON.parse(toolMsg.content);
         if (parsed.texto) {
           respostaFinal += parsed.texto + '\n\n';
+        } else if (parsed.success === false && parsed.error) {
+          // Tool retornou erro estruturado
+          respostaFinal += parsed.texto || parsed.error + '\n\n';
+        } else if (parsed.resposta) {
+          // Fallback para resposta direta
+          respostaFinal += parsed.resposta + '\n\n';
         }
-      } catch {
+      } catch (e) {
+        // Se não for JSON válido, usa o conteúdo bruto
         respostaFinal += toolMsg.content + '\n\n';
       }
     }
 
     return {
-      content: respostaFinal.trim() || 'Operação realizada com sucesso.',
+      content: respostaFinal.trim() || 'Desculpe, não consegui processar a resposta. Tente novamente.',
       tool_calls: [],
     };
   }
@@ -458,10 +516,10 @@ export async function runTriageAgent(input) {
       memory = await loadConversationMemory(conversaId);
     }
 
-    // 2. Preparar mensagens: system + histórico + user message
+    // 2. Preparar mensagens: system + histórico COMPLETO + user message
     const messages = [
       new SystemMessage(TRIAGE_SYSTEM_PROMPT),
-      ...memory.slice(-10), // Últimas 10 mensagens para contexto
+      ...memory, // Histórico completo para o MockLLM manter estado
       new HumanMessage(userMessage),
     ];
 
@@ -543,6 +601,7 @@ export async function runTriageAgent(input) {
       profissionais: extracted.profissionais || [],
       slots: extracted.slots || [],
       agendamento: extracted.agendamento || null,
+      proximaPergunta: extracted.proximaPergunta,
       conversaId,
     };
   } catch (error) {
@@ -553,6 +612,7 @@ export async function runTriageAgent(input) {
       resposta: 'Desculpe, ocorreu um erro. Por favor, tente novamente em um momento.',
       triagem: { motivacao: null, modalidade: null, preco: null, urgencia: null },
       acao: 'erro',
+      proximaPergunta: 'Tente novamente em um momento.',
     };
   }
 }
@@ -579,6 +639,7 @@ function extractTriagemInfo(content, messages) {
     profissionais: [],
     slots: [],
     agendamento: null,
+    proximaPergunta: null,
   };
 
   // Tentar extrair da última tool result
@@ -592,6 +653,7 @@ function extractTriagemInfo(content, messages) {
         if (parsed.agendamento) result.agendamento = parsed.agendamento;
         if (parsed.triagem) result.triagem = { ...result.triagem, ...parsed.triagem };
         if (parsed.acao) result.acao = parsed.acao;
+        if (parsed.proximaPergunta) result.proximaPergunta = parsed.proximaPergunta;
       } catch {
         // Ignorar erros de parse
       }

@@ -211,6 +211,8 @@ function TriageChatWidget() {
               agendamento={agendamento}
               proximaPergunta={proximaPergunta}
               acao={acao}
+              setInputValue={setInputValue}
+              handleSubmit={handleSubmit}
             />
           ))}
 
@@ -357,6 +359,8 @@ function WidgetMessage({
   agendamento,
   proximaPergunta,
   acao,
+  setInputValue,
+  handleSubmit,
 }) {
   const { role, content, timestamp, meta } = message;
   const isUser = role === 'user';
@@ -417,6 +421,23 @@ function WidgetMessage({
           <span className="widget-matches-count">
             {profissionais.length} resultado{profissionais.length !== 1 ? 's' : ''}
           </span>
+        </div>
+
+        {/* Botões rápidos para seleção por número */}
+        <div className="widget-quick-pick">
+          <span className="widget-quick-label">Seleção rápida:</span>
+          <div className="widget-quick-buttons">
+            {profissionais.slice(0, 3).map((prof, idx) => (
+              <button
+                key={prof.id || prof.profissionalId}
+                className="widget-quick-btn"
+                onClick={() => setSelectedProfessional(prof)}
+                aria-label={`Ver detalhes de ${prof.nome} (${idx + 1})`}
+              >
+                {idx + 1}
+              </button>
+            ))}
+          </div>
         </div>
 
         <div className="widget-matches-list">
@@ -496,6 +517,25 @@ function WidgetMessage({
     );
   };
 
+  // Função auxiliar para formatar data/hora em linguagem natural
+  const formatSlotNatural = (slot) => {
+    const date = new Date(slot.dataHora || slot.inicio);
+    const diaSemana = date.toLocaleDateString('pt-BR', { weekday: 'long' });
+    const hora = date.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+    const hoje = new Date();
+    hoje.setHours(0, 0, 0, 0);
+    const amanha = new Date(hoje);
+    amanha.setDate(hoje.getDate() + 1);
+
+    if (date.getTime() === hoje.getTime()) {
+      return `hoje às ${hora}`;
+    } else if (date.getTime() === amanha.getTime()) {
+      return `amanhã às ${hora}`;
+    } else {
+      return `${diaSemana} às ${hora}`;
+    }
+  };
+
   // Renderiza slots de horários
   const renderSlots = (slots) => {
     if (!slots || slots.length === 0) return null;
@@ -525,9 +565,9 @@ function WidgetMessage({
                     key={slot.horarioId || slot.dataHora}
                     className="widget-slot-btn"
                     onClick={() => {
-                      // Preencher input com data/hora para confirmação
-                      const dataHora = slot.dataHora;
-                      // O usuário vai digitar a confirmação
+                      // Preencher input com linguagem natural para confirmação
+                      const naturalText = formatSlotNatural(slot);
+                      setInputValue(`quero agendar para ${naturalText}`);
                     }}
                   >
                     {slot.hora}
@@ -541,7 +581,7 @@ function WidgetMessage({
           ))}
         </div>
         <p className="widget-slots-hint">
-          Para agendar, responda com a data e hora desejada (ex: "2026-11-25T14:00:00.000Z")
+          Clique no horário ou digite (ex: "terça às 14h", "amanhã 10h", "hoje 15:30")
         </p>
       </div>
     );
@@ -586,6 +626,15 @@ function WidgetMessage({
     );
   };
 
+  // Detecta se o agente está pedindo confirmação de agendamento
+  const isAskingConfirmation = !isUser && (
+    content.toLowerCase().includes('confirma') ||
+    content.toLowerCase().includes('confirmar') ||
+    content.toLowerCase().includes('confirmo') ||
+    (meta?.requerConfirmacao === true) ||
+    (action === 'mostrar_horarios' && slots && slots.length > 0)
+  );
+
   return (
     <>
       <div className={`widget-message ${isUser ? 'user' : 'assistant'}`}>
@@ -606,6 +655,30 @@ function WidgetMessage({
             <div className="widget-proxima-pergunta">
               <span className="widget-proxima-label">💡 Sugestão:</span>
               <span className="widget-proxima-text">{proximaPerguntaMsg}</span>
+            </div>
+          )}
+
+          {/* Botão de confirmação rápida quando agente pede confirmação */}
+          {isAskingConfirmation && !isUser && (
+            <div className="widget-confirmation-actions">
+              <button
+                className="widget-btn-confirm"
+                onClick={() => {
+                  const confirmText = slots && slots.length > 0
+                    ? 'Sim, confirmo o agendamento'
+                    : 'Sim, confirmo';
+                  setInputValue(confirmText);
+                  handleSubmit({ preventDefault: () => {} });
+                }}
+              >
+                Sim, confirmo
+              </button>
+              <button
+                className="widget-btn-cancel"
+                onClick={() => setInputValue('Não, quero escolher outro horário')}
+              >
+                Escolher outro
+              </button>
             </div>
           )}
 

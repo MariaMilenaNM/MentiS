@@ -84,6 +84,9 @@ export function logout() {
   localStorage.removeItem('pacienteLogado');
 }
 
+// Alias para compatibilidade
+export const clearAuth = logout;
+
 export function isTokenExpired(token) {
   if (!token) return true;
   try {

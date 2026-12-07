@@ -245,6 +245,63 @@ routes.get(
 );
 
 /**
+ * DELETE /triage-agent/conversation
+ * Limpa histórico da conversa de triagem do paciente logado
+ * Requer autenticação (JWT)
+ */
+routes.delete(
+  '/conversation',
+  verificarToken,
+  asyncHandler(async (req, res) => {
+    try {
+      const usuario = req.usuario;
+
+      let pacienteId;
+      if (usuario.role === 'PACIENTE') {
+        const paciente = await pacienteRepository.findByUsuarioId(usuario.id);
+        if (!paciente) {
+          return res.status(404).json({ erro: 'Perfil de paciente não encontrado' });
+        }
+        pacienteId = paciente.id;
+      } else {
+        return res.status(403).json({ erro: 'Apenas pacientes podem limpar conversa de triagem' });
+      }
+
+      // Buscar conversa de triagem do paciente
+      const conversa = await getOrCreateTriageConversation(pacienteId);
+      if (!conversa) {
+        return res.status(404).json({ erro: 'Conversa de triagem não encontrada' });
+      }
+
+      // Verificar permissão
+      if (conversa.pacienteId !== pacienteId) {
+        return res.status(403).json({ erro: 'Acesso negado a esta conversa' });
+      }
+
+      // Deletar mensagens da conversa (mantém a conversa, limpa apenas histórico)
+      await conversaRepository.deleteMensagens(conversa.id);
+
+      logger.info('TriageAgent: Histórico de conversa limpo', {
+        conversaId: conversa.id,
+        pacienteId,
+      });
+
+      return res.status(200).json({
+        success: true,
+        message: 'Histórico de triagem limpo com sucesso',
+        conversaId: conversa.id,
+      });
+    } catch (error) {
+      logger.error('Erro no endpoint DELETE /triage-agent/conversation', {
+        error: error.message,
+        stack: error.stack,
+      });
+      return res.status(500).json({ erro: 'Erro interno do servidor' });
+    }
+  })
+);
+
+/**
  * GET /triage-agent/health
  * Health check do agente
  */

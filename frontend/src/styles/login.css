@@ -5,9 +5,9 @@
   width: 100%;
   display: flex;
   justify-content: center;
-  align-items: center;
-  padding: 20px;
-  position: relative; /* Essencial para o botão de sair não voar pela tela */
+  align-items: flex-start;
+  padding: 48px 24px;
+  position: relative;
   box-sizing: border-box;
 }
 
@@ -17,89 +17,124 @@
   background-color: #f9f9f9;
   width: 100%;
   min-height: auto;
-  max-width: 800px;
-  padding: 40px;
-  border-radius: 15px;
-  box-shadow: 0 10px 10px rgba(0, 0, 0, 0.3);
+  max-width: 760px;
+  padding: 48px 40px;
+  border-radius: 16px;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
   color: #0a0b26;
   box-sizing: border-box;
-  margin: 40px auto;
+  margin: 0 auto;
 }
 
 h2 {
   text-align: center;
   margin-top: 0;
+  margin-bottom: 24px;
+  font-size: 1.6rem;
+  color: #0a0b26;
+  font-weight: 700;
 }
 
 form {
   display: flex;
-  align-items: center;
   flex-direction: column;
-  gap: 12px;
+  gap: 16px;
   width: 100%;
-  max-width: 1000px;
-  margin: 20px auto;
+  max-width: 640px;
+  margin: 0 auto;
 }
 
 input {
   width: 100%;
-  padding: 10px;
-  border-radius: 5px;
-  border: 1px solid #ccc;
+  padding: 12px 14px;
+  border-radius: 8px;
+  border: 1.5px solid #d1d5db;
   box-sizing: border-box;
+  font-size: 1rem;
+  color: #1a1a3e;
+  transition: border-color 0.2s, box-shadow 0.2s;
+}
+
+input:focus {
+  outline: none;
+  border-color: #0a0b26;
+  box-shadow: 0 0 0 3px rgba(10, 11, 38, 0.15);
 }
 
 button {
-  padding: 12px;
+  padding: 14px;
   background-color: #0a0b26;
   color: white;
   border: none;
-  border-radius: 5px;
+  border-radius: 8px;
   cursor: pointer;
-  font-weight: bold;
+  font-weight: 600;
+  font-size: 1rem;
+  transition: background 0.2s, transform 0.1s;
 }
 
 button:hover {
-  background-color: #1a1c4d;
+  background-color: #1a1a3e;
+  transform: translateY(-1px);
 }
 
 summary {
   cursor: pointer;
-  font-weight: bold;
+  font-weight: 600;
   text-align: center;
-  font-size: 18px;
+  font-size: 1rem;
   color: #ffffff;
-  padding: 15px;
+  padding: 14px;
   background: #0a0b26;
   border-radius: 8px;
-  margin-top: 20px;
+  margin-top: 24px;
 }
 
 table {
   width: 100%;
   border-collapse: collapse;
-  margin-top: 30px;
+  margin-top: 28px;
   background: transparent;
   table-layout: auto;
 }
 
 th,
 td {
-  padding: 12px;
-  border-bottom: 1px solid rgba(219, 219, 219, 0.864);
+  padding: 12px 16px;
+  border-bottom: 1px solid #e5e7eb;
   text-align: left;
   vertical-align: middle;
 }
 
+th {
+  font-weight: 600;
+  color: #374151;
+  font-size: 0.85rem;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+td {
+  color: #1a1a3e;
+}
+
 .btn-sair {
   position: absolute;
-  top: 50px;
-  right: 40px;
+  top: 32px;
+  right: 32px;
   color: white;
   text-decoration: none;
-  background: #d9534f;
-  padding: 10px 20px;
-  border-radius: 5px;
+  background: #dc2626;
+  padding: 10px 18px;
+  border-radius: 8px;
+  font-weight: 600;
+  font-size: 0.85rem;
+  transition: background 0.2s, transform 0.1s;
+}
+
+.btn-sair:hover {
+  background: #b91c1c;
+  transform: translateY(-1px);
 }
 
 /* PACIENTE */
@@ -109,56 +144,59 @@ td {
   display: flex;
   justify-content: center;
   color: #0a0b26;
+  padding: 16px 0;
 }
 
 .auth-card {
   background: white;
   border-radius: 16px;
-  padding: 36px 32px;
+  padding: 40px 36px;
   width: 100%;
-  max-width: 420px;
+  max-width: 440px;
   box-sizing: border-box;
-  box-shadow: 0 8px 8px rgba(0, 0, 0, 0.4);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.25);
 }
 
 .auth-logo {
-  width: 60px;
-  height: 60px;
+  width: 64px;
+  height: 64px;
   border-radius: 50%;
   background: #0a0b26;
   color: #91c1ff;
-  font-size: 22px;
+  font-size: 24px;
   font-weight: bold;
   display: flex;
   align-items: center;
   justify-content: center;
-  margin: 0 auto 16px;
+  margin: 0 auto 20px;
 }
 
 .auth-card h1 {
   text-align: center;
-  font-size: 1.6rem;
+  font-size: 1.7rem;
   color: #0a0b26;
-  margin-bottom: 4px;
+  margin-bottom: 6px;
+  font-weight: 700;
 }
 
 .auth-card > p {
   text-align: center;
   color: #6b7280;
-  font-size: 0.9rem;
-  margin-bottom: 24px;
+  font-size: 0.95rem;
+  margin-bottom: 28px;
+  line-height: 1.5;
 }
 
 .campo {
-  margin-bottom: 14px;
+  margin-bottom: 16px;
 }
 
 .campo label {
   display: block;
-  font-size: 0.8rem;
+  font-size: 0.75rem;
   font-weight: 600;
   color: #6b7280;
-  margin-bottom: 5px;
+  margin-bottom: 6px;
   text-transform: uppercase;
   letter-spacing: 0.5px;
 }
@@ -166,12 +204,12 @@ td {
 .campo input,
 .campo select {
   width: 100%;
-  padding: 10px 12px;
+  padding: 12px 14px;
   border: 1.5px solid #dde1ea;
   border-radius: 8px;
-  font-size: 0.95rem;
+  font-size: 1rem;
   color: #1a1a3e;
-  transition: border-color 0.2s;
+  transition: border-color 0.2s, box-shadow 0.2s;
   background: white;
 }
 
@@ -179,55 +217,61 @@ td {
 .campo select:focus {
   outline: none;
   border-color: #0a0b26;
+  box-shadow: 0 0 0 3px rgba(10, 11, 38, 0.15);
 }
 
 #formLogin button,
 #formCadastro button:first-of-type {
   width: 100%;
-  padding: 12px;
+  padding: 14px;
   background: #0a0b26;
   color: white;
   border: none;
   border-radius: 8px;
   font-size: 1rem;
-  font-weight: bold;
+  font-weight: 600;
   cursor: pointer;
-  margin-top: 6px;
-  transition: background 0.2s;
+  margin-top: 8px;
+  transition: background 0.2s, transform 0.1s;
 }
 
 #formLogin button:hover,
 #formCadastro button:first-of-type:hover {
-  background: #0a0a6e;
+  background: #1a1a3e;
+  transform: translateY(-1px);
 }
 
 .btn-sair {
   color: white;
-  background-color: #b71c1c;
+  background-color: #dc2626;
   border: none;
-  border-radius: 5px;
+  border-radius: 8px;
   text-decoration: none;
   width: auto;
-  padding: 5px 10px;
+  padding: 10px 18px;
   position: absolute;
-  top: 40px;
-  right: 40px;
+  top: 32px;
+  right: 32px;
+  font-weight: 600;
+  font-size: 0.85rem;
+  transition: background 0.2s, transform 0.1s;
 }
 
 .btn-sair:hover {
-  color: rgb(143, 0, 0);
+  background: #b91c1c;
+  transform: translateY(-1px);
 }
 
 .auth-link {
   text-align: center;
-  margin-top: 16px;
+  margin-top: 20px;
   font-size: 0.9rem;
   color: #6b7280;
 }
 
 .auth-link span {
-  color: red;
-  font-weight: bold;
+  color: #dc2626;
+  font-weight: 600;
   cursor: pointer;
 }
 
@@ -237,40 +281,42 @@ td {
 
 /* Aceite LGPD no cadastro */
 .lgpd-aceite {
-  margin-bottom: 14px;
+  margin-bottom: 16px;
   font-size: 0.85rem;
   color: #4b5563;
 }
 
 .lgpd-aceite p {
-  margin: 0 0 10px;
-  line-height: 1.4;
+  margin: 0 0 12px;
+  line-height: 1.5;
 }
 
 .lgpd-aceite label {
   display: flex;
   align-items: flex-start;
-  gap: 8px;
+  gap: 10px;
   color: #1a1a3e;
   cursor: pointer;
+  line-height: 1.4;
 }
 
 .lgpd-aceite input[type='checkbox'] {
-  width: 18px;
-  height: 18px;
+  width: 20px;
+  height: 20px;
   flex-shrink: 0;
-  margin: 1px 0 0;
+  margin: 2px 0 0;
   padding: 0;
   cursor: pointer;
+  accent-color: #0a0b26;
 }
 
 /* Mensagens de erro */
 .erro-mensagem {
   background-color: #fee2e2;
   color: #991b1b;
-  padding: 12px 16px;
+  padding: 14px 16px;
   border-radius: 8px;
-  margin-bottom: 16px;
+  margin-bottom: 20px;
   font-size: 0.9rem;
   border: 1px solid #fecaca;
   text-align: left;
@@ -280,9 +326,9 @@ td {
 .sucesso-mensagem {
   background-color: #dcfce7;
   color: #166534;
-  padding: 12px 16px;
+  padding: 14px 16px;
   border-radius: 8px;
-  margin-bottom: 16px;
+  margin-bottom: 20px;
   font-size: 0.9rem;
   border: 1px solid #bbf7d0;
   text-align: left;
@@ -292,7 +338,7 @@ td {
   display: block;
   color: #c6322d;
   font-size: 0.75rem;
-  margin-top: 4px;
+  margin-top: 5px;
   font-weight: 500;
 }
 
@@ -310,8 +356,8 @@ td {
 /* Grupo de campos lado a lado (Cidade/Estado) */
 .campo-grupo {
   display: flex;
-  gap: 12px;
-  margin-bottom: 14px;
+  gap: 16px;
+  margin-bottom: 16px;
 }
 
 .campo-grupo .campo {
@@ -320,21 +366,21 @@ td {
 }
 
 .campo-estado {
-  max-width: 100px;
+  max-width: 110px;
 }
 
 fieldset.campo {
   border: 1.5px solid #dde1ea;
-  border-radius: 8px;
-  padding: 12px;
-  margin-bottom: 14px;
+  border-radius: 10px;
+  padding: 14px 16px;
+  margin-bottom: 16px;
 }
 
 fieldset.campo legend {
-  font-size: 0.8rem;
+  font-size: 0.75rem;
   font-weight: 600;
   color: #6b7280;
-  padding: 0 8px;
+  padding: 0 10px;
   text-transform: uppercase;
   letter-spacing: 0.5px;
 }
@@ -343,10 +389,19 @@ fieldset.campo legend {
 @media (max-width: 480px) {
   .campo-grupo {
     flex-direction: column;
-    gap: 14px;
+    gap: 16px;
   }
 
   .campo-estado {
     max-width: 100%;
   }
+}
+
+/* Focus visível para acessibilidade */
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+a:focus-visible {
+  outline: 3px solid #91c1ff;
+  outline-offset: 2px;
 }

@@ -1,8 +1,75 @@
+/* Tablet e Mobile Grande */
+@media screen and (max-width: 1024px) {
+  header {
+    padding: 16px 40px;
+  }
+
+  .hero {
+    padding: 60px 40px;
+    gap: 32px;
+  }
+
+  .hero-texto h2 {
+    font-size: 36px;
+  }
+
+  .hero-texto p {
+    font-size: 16px;
+  }
+
+  .imagem-direita {
+    max-width: 45%;
+  }
+
+  .caracteristicas {
+    padding: 60px 40px 80px;
+  }
+
+  .profissionais-catalogo {
+    padding: 60px 40px;
+  }
+
+  .catalogo-card {
+    flex: 0 0 270px;
+    width: 270px;
+  }
+
+  .trust-section {
+    padding: 40px 40px;
+  }
+
+  .trust-bar {
+    gap: 40px;
+  }
+
+  .faq-section {
+    padding: 50px 40px;
+  }
+
+  footer {
+    padding: 36px 40px;
+  }
+
+  .painel-main {
+    padding: 32px 28px;
+  }
+
+  .filtros-bar {
+    gap: 16px;
+    padding: 20px;
+  }
+
+  .filtros-grupo {
+    min-width: 150px;
+  }
+}
+
+/* Mobile */
 @media screen and (max-width: 760px) {
   header {
     flex-direction: column;
-    padding: 20px 15px;
-    gap: 25px;
+    padding: 20px 20px;
+    gap: 20px;
   }
 
   #marca {
@@ -14,7 +81,7 @@
   }
 
   #textos-marca h1 {
-    font-size: 24px;
+    font-size: 22px;
   }
 
   nav {
@@ -34,12 +101,14 @@
   #inscrevaButton {
     padding: 10px 24px;
     font-size: 12px;
-    margin-top: 10px;
+    margin-top: 8px;
   }
 
   .hero {
-    padding: 30px 20px;
-    text-align: left;
+    flex-direction: column;
+    padding: 40px 20px;
+    text-align: center;
+    gap: 32px;
   }
 
   .hero-texto {
@@ -47,58 +116,107 @@
   }
 
   .hero-texto h2 {
-    font-size: 26px;
-    line-height: 1.2;
+    font-size: 28px;
+    line-height: 1.25;
   }
 
   .hero-texto p {
     font-size: 15px;
-    margin: 15px 0 25px 0;
+    margin: 16px 0 24px 0;
   }
 
   .imagem-direita {
     max-width: 100%;
-    margin-top: 20px;
+    margin-top: 0;
     display: flex;
     justify-content: center;
-    width: 80%;
+    width: 85%;
   }
 
   .btn-encontrar {
-    width: 270px;
-    padding: 10px 24px;
-    font-size: 10px;
-    margin-top: 10px;
+    width: 100%;
+    max-width: 280px;
+    padding: 12px 24px;
+    font-size: 12px;
+    margin-top: 8px;
   }
 
   .caracteristicas {
-    padding: 40px 20px;
+    padding: 48px 20px 72px;
   }
 
   .grade {
     flex-direction: column;
     align-items: center;
-    gap: 30px;
+    gap: 28px;
   }
 
   .card {
     width: 100%;
-    max-width: 350px;
+    max-width: 380px;
+    min-width: 280px;
   }
 
-  .profissionais {
-    padding: 40px 20px;
+  .profissionais-catalogo {
+    padding: 48px 20px;
   }
 
-  .profissionais h2 {
+  .catalogo-header h2 {
+    font-size: 18px;
     text-align: center;
+  }
+
+  .catalogo-subtitle {
+    text-align: center;
+  }
+
+  .catalogo-carousel {
+    padding: 0 12px 20px 12px;
+    gap: 16px;
+  }
+
+  .catalogo-card {
+    flex: 0 0 260px;
+    width: 260px;
+    min-height: 380px;
+    padding: 20px;
+  }
+
+  .catalogo-avatar {
+    width: 64px;
+    height: 64px;
+    font-size: 22px;
+  }
+
+  .catalogo-btn-insta {
+    padding: 8px 14px;
+    font-size: 11px;
+  }
+
+  .catalogo-cta {
+    padding-top: 16px;
+  }
+
+  .btn-primary {
+    width: 100%;
+    max-width: 300px;
+    padding: 14px 24px;
+    font-size: 13px;
+  }
+
+  .trust-section {
+    padding: 40px 20px;
   }
 
   .trust-bar {
     flex-direction: column;
-    gap: 30px;
+    gap: 24px;
     align-items: flex-start;
     padding: 0 20px;
+  }
+
+  .trust-item {
+    width: 100%;
   }
 
   .faq-section {
@@ -107,7 +225,7 @@
 
   .faq-container {
     flex-direction: column;
-    gap: 40px;
+    gap: 32px;
   }
 
   .faq-left,
@@ -120,43 +238,44 @@
     text-align: center;
   }
 
+  .icon-large {
+    font-size: 32px;
+  }
+
+  .t1,
+  .t2 {
+    font-size: 20px;
+  }
+
+  .faq-q {
+    font-size: 14px;
+    padding: 12px 0;
+  }
+
+  .faq-a {
+    font-size: 13px;
+    padding: 0 0 12px 20px;
+  }
+
   footer {
     flex-direction: column;
-    padding: 40px 20px;
-    gap: 30px;
+    padding: 36px 20px;
+    gap: 24px;
     text-align: center;
   }
 
   .footer-links {
     flex-direction: column;
-    gap: 15px;
+    gap: 12px;
   }
 
   .footer-links .sep {
     display: none;
   }
 
-  /*
-  main {
-    flex-direction: column;
+  .logo-footer {
+    font-size: 20px;
   }
-
-  form {
-    margin: 0 auto;
-  }
-
-  table {
-    width: 100%;
-    border-collapse: collapse;
-    margin-top: 10px;
-    background-color: white;
-  }
-
-  img {
-    width: 100px;
-    margin-top: 20px;
-  }
-    */
 
   /* Painel - Mobile */
   .painel-wrapper {
@@ -168,6 +287,8 @@
     z-index: 100;
     transform: translateX(-100%);
     transition: transform 0.3s ease;
+    width: 280px;
+    min-width: 280px;
   }
 
   .sidebar:not(.sidebar-fechada) {
@@ -177,6 +298,11 @@
   .sidebar-fechada {
     width: 280px;
     min-width: 280px;
+    transform: translateX(-100%);
+  }
+
+  .sidebar-fechada:not(.sidebar-fechada) {
+    transform: translateX(0);
   }
 
   .painel-main {
@@ -184,17 +310,33 @@
     margin-top: 0;
   }
 
+  .painel-header h1 {
+    font-size: 1.6rem;
+  }
+
+  .painel-header p {
+    font-size: 0.9rem;
+  }
+
   .filtros-bar {
     flex-direction: column;
     align-items: stretch;
     padding: 16px;
+    gap: 16px;
   }
 
   .filtros-grupo {
     min-width: 100%;
   }
 
-  .filtro-limpar {
+  .filtro-select,
+  .filtro-input {
+    padding: 12px 14px;
+    font-size: 1rem;
+  }
+
+  .btn-limpar-filtros {
+    width: 100%;
     justify-content: center;
   }
 
@@ -203,15 +345,274 @@
   }
 
   .psi-card {
-    padding: 18px 14px;
+    padding: 20px 16px;
+  }
+
+  .psi-avatar {
+    width: 64px;
+    height: 64px;
+    font-size: 1.8rem;
   }
 
   .modal-container {
     margin: 10px;
     max-height: calc(100vh - 20px);
+    border-radius: 12px;
+  }
+
+  .modal-header {
+    padding: 16px 20px;
+  }
+
+  .modal-body {
+    padding: 20px;
+  }
+
+  .modal-actions {
+    flex-direction: column-reverse;
+    gap: 10px;
+  }
+
+  .btn-cancelar-modal,
+  .btn-confirmar-modal {
+    width: 100%;
+    padding: 14px 20px;
   }
 
   .horarios-grid {
     grid-template-columns: repeat(auto-fill, minmax(70px, 1fr));
+    gap: 6px;
+  }
+
+  .horario-slot {
+    padding: 10px 6px;
+    font-size: 0.85rem;
+  }
+
+  .pag-btn {
+    width: 36px;
+    height: 36px;
+    font-size: 0.85rem;
+  }
+
+  .agenda-item {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 12px 16px;
+  }
+
+  .agenda-item-horario {
+    min-width: auto;
+  }
+
+  .agenda-item-detalhes {
+    gap: 8px;
+    font-size: 0.7rem;
+  }
+
+  .agenda-item-status {
+    min-width: auto;
+    text-align: left;
+    width: 100%;
+  }
+
+  .agenda-item-acoes {
+    min-width: auto;
+    width: 100%;
+  }
+
+  .agenda-dia-cabecalho {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 8px;
+    padding: 12px 16px;
+  }
+
+  .auth-container-page {
+    padding: 24px 16px;
+  }
+
+  .card {
+    padding: 32px 20px;
+    border-radius: 12px;
+  }
+
+  .auth-card {
+    padding: 32px 24px;
+    border-radius: 12px;
+  }
+
+  .auth-logo {
+    width: 56px;
+    height: 56px;
+    font-size: 20px;
+  }
+
+  .auth-card h1 {
+    font-size: 1.4rem;
+  }
+
+  .campo input,
+  .campo select {
+    padding: 12px 14px;
+    font-size: 1rem;
+  }
+
+  #formLogin button,
+  #formCadastro button:first-of-type {
+    padding: 14px;
+    font-size: 1rem;
+  }
+
+  .btn-sair {
+    top: 20px;
+    right: 20px;
+    padding: 8px 16px;
+    font-size: 0.8rem;
+  }
+
+  .btn-sair-painel {
+    padding: 10px 18px;
+    font-size: 0.8rem;
+  }
+}
+
+/* Mobile Pequeno */
+@media screen and (max-width: 480px) {
+  header {
+    padding: 16px 16px;
+  }
+
+  .hero {
+    padding: 32px 16px;
+  }
+
+  .hero-texto h2 {
+    font-size: 24px;
+  }
+
+  .hero-texto p {
+    font-size: 14px;
+  }
+
+  .caracteristicas {
+    padding: 40px 16px 64px;
+  }
+
+  .grade {
+    gap: 24px;
+  }
+
+  .card {
+    min-width: 100%;
+    max-width: 100%;
+  }
+
+  .profissionais-catalogo {
+    padding: 40px 16px;
+  }
+
+  .catalogo-carousel {
+    padding: 0 8px 16px 8px;
+  }
+
+  .catalogo-card {
+    flex: 0 0 240px;
+    width: 240px;
+  }
+
+  .catalogo-avatar {
+    width: 56px;
+    height: 56px;
+    font-size: 20px;
+  }
+
+  .catalogo-nome {
+    font-size: 14px;
+  }
+
+  .faq-section {
+    padding: 32px 16px;
+  }
+
+  .t1,
+  .t2 {
+    font-size: 18px;
+  }
+
+  .icon-large {
+    font-size: 28px;
+  }
+
+  footer {
+    padding: 32px 16px;
+  }
+
+  .painel-main {
+    padding: 16px 12px;
+  }
+
+  .painel-header h1 {
+    font-size: 1.4rem;
+  }
+
+  .filtros-bar {
+    padding: 14px;
+  }
+
+  .filtro-select,
+  .filtro-input {
+    padding: 12px;
+    font-size: 1rem;
+  }
+
+  .cards-grid {
+    gap: 16px;
+  }
+
+  .psi-card {
+    padding: 18px 14px;
+  }
+
+  .auth-card {
+    padding: 28px 20px;
+  }
+}
+
+/* Modais em telas muito pequenas */
+@media screen and (max-width: 400px) {
+  .modal-container {
+    margin: 8px;
+    border-radius: 10px;
+  }
+
+  .modal-header {
+    padding: 14px 16px;
+  }
+
+  .modal-body {
+    padding: 16px;
+  }
+
+  .campo-modal input,
+  .campo-modal textarea {
+    padding: 12px;
+    font-size: 1rem;
+  }
+
+  .horarios-grid {
+    grid-template-columns: repeat(auto-fill, minmax(60px, 1fr));
+  }
+
+  .horario-slot {
+    padding: 8px 4px;
+    font-size: 0.8rem;
+  }
+
+  .pag-btn {
+    width: 34px;
+    height: 34px;
+    font-size: 0.8rem;
   }
 }
