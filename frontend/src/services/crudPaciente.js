@@ -2,7 +2,16 @@ const API_URL = import.meta.env.VITE_API_URL || 'http://127.0.0.1:5000';
 const URL_BASE = `${API_URL}/pacientes`;
 const AUTH_URL = `${API_URL}/auth`;
 
-export async function cadastrarPaciente({ nome, email, senha, aceiteLGPD, dataNasc, telefone, cidade, estado }) {
+export async function cadastrarPaciente({
+  nome,
+  email,
+  senha,
+  aceiteLGPD,
+  dataNasc,
+  telefone,
+  cidade,
+  estado,
+}) {
   try {
     const response = await fetch(`${URL_BASE}/cadastrar`, {
       method: 'POST',

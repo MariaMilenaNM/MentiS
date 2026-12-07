@@ -73,7 +73,15 @@ export function usePaciente() {
     setCadErro('');
     setSucessoMsg('');
 
-    if (!cadNome.trim() || !cadEmail || !cadSenha || !cadDataNasc || !cadTelefone || !cadCidade || !cadEstado) {
+    if (
+      !cadNome.trim() ||
+      !cadEmail ||
+      !cadSenha ||
+      !cadDataNasc ||
+      !cadTelefone ||
+      !cadCidade ||
+      !cadEstado
+    ) {
       setCadErro('Preencha todos os campos obrigatórios!');
       return;
     }
