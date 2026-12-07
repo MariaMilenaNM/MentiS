@@ -20,8 +20,8 @@ export default function LandingPage() {
     try {
       setCarregando(true);
       const dados = await getProfissionais();
-      // Filtrar apenas profissionais validados para a landing page
-      const validados = (dados || []).filter((p) => p.validado !== false);
+      // Filtrar apenas profissionais validados e excluir o assistente de triagem do sistema
+      const validados = (dados || []).filter((p) => p.validado !== false && p.nome !== 'Assistente de Triagem MentiS');
       setProfissionais(validados);
       setErro(null);
     } catch (error) {

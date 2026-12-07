@@ -354,27 +354,27 @@
     font-size: 1.8rem;
   }
 
-  .modal-container {
+  .painel-modal-container {
     margin: 10px;
     max-height: calc(100vh - 20px);
     border-radius: 12px;
   }
 
-  .modal-header {
+  .painel-modal-header {
     padding: 16px 20px;
   }
 
-  .modal-body {
+  .painel-modal-body {
     padding: 20px;
   }
 
-  .modal-actions {
+  .painel-modal-actions {
     flex-direction: column-reverse;
     gap: 10px;
   }
 
-  .btn-cancelar-modal,
-  .btn-confirmar-modal {
+  .painel-btn-cancelar-modal,
+  .painel-btn-confirmar-modal {
     width: 100%;
     padding: 14px 20px;
   }
@@ -582,21 +582,21 @@
 
 /* Modais em telas muito pequenas */
 @media screen and (max-width: 400px) {
-  .modal-container {
+  .painel-modal-container {
     margin: 8px;
     border-radius: 10px;
   }
 
-  .modal-header {
+  .painel-modal-header {
     padding: 14px 16px;
   }
 
-  .modal-body {
+  .painel-modal-body {
     padding: 16px;
   }
 
-  .campo-modal input,
-  .campo-modal textarea {
+  .painel-campo-modal input,
+  .painel-campo-modal textarea {
     padding: 12px;
     font-size: 1rem;
   }

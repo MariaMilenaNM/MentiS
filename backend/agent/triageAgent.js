@@ -93,6 +93,7 @@ import {
   consultarHorariosTool,
   agendarHorarioTool,
   triageAgentTools,
+  parseNaturalDateTime,
 } from './tools.js';
 
 // ============================================
@@ -231,19 +232,57 @@ class MockLLM {
     // Decidir qual tool chamar baseado no contexto
     // Se o usuário está pedindo horários de um psicólogo específico
     if (lower.includes('horário') || lower.includes('horario') || lower.includes('agenda') || lower.includes('disponível')) {
-      // Tentar extrair ID do psicólogo do contexto (simplificado)
-      const psicologoIdMatch = content.match(/psicologo[^0-9]*(\d+)/i) || content.match(/id[^0-9]*(\d+)/i);
-      if (psicologoIdMatch) {
+      // 1. Tentar extrair ID explícito: "ID 5 (Dr. Felipe Lima)" ou "psicologo 5" ou "id 5"
+      const explicitIdMatch = content.match(/(?:profissional\s+)?ID\s+(\d+)/i) ||
+                              content.match(/psicologo[^0-9]*(\d+)/i) ||
+                              content.match(/id[^0-9]*(\d+)/i);
+      if (explicitIdMatch) {
         return this.createToolCall('consultar_horarios', {
-          psicologoId: parseInt(psicologoIdMatch[1]),
+          psicologoId: parseInt(explicitIdMatch[1]),
           dataInicio: undefined,
           dataFim: undefined,
         });
+      }
+
+      // 2. Tentar extrair nome do profissional: "Quero ver os horários da Dra. Camila Ferreira"
+      const nomeMatch = content.match(/quer[o\s]+ver\s+os\s+hor[aá]rios\s+d[ao]\s+([^.!?]+)/i);
+      if (nomeMatch) {
+        const profissionalNome = nomeMatch[1].trim();
+        // Buscar ID do profissional no histórico da conversa (resultado anterior de buscar_psicologos)
+        const profissionalId = this.findProfissionalIdByName(messages, profissionalNome);
+        if (profissionalId) {
+          return this.createToolCall('consultar_horarios', {
+            psicologoId: profissionalId,
+            dataInicio: undefined,
+            dataFim: undefined,
+          });
+        }
       }
     }
 
     // Seleção de profissional por número (1, 2, 3) ou texto
     if (/^[1-3]$/.test(content.trim()) || lower.includes('quero o primeiro') || lower.includes('quero o segundo') || lower.includes('quero o terceiro') || lower.includes('quero o 1') || lower.includes('quero o 2') || lower.includes('quero o 3')) {
+      // Tentar obter profissionais do histórico
+      const profissionais = this.getProfissionaisFromHistory(messages);
+      if (profissionais && profissionais.length > 0) {
+        let idx = 0;
+        if (/^[1-3]$/.test(content.trim())) {
+          idx = parseInt(content.trim()) - 1;
+        } else if (lower.includes('primeiro') || lower.includes(' 1')) {
+          idx = 0;
+        } else if (lower.includes('segundo') || lower.includes(' 2')) {
+          idx = 1;
+        } else if (lower.includes('terceiro') || lower.includes(' 3')) {
+          idx = 2;
+        }
+        if (profissionais[idx]) {
+          return this.createToolCall('consultar_horarios', {
+            psicologoId: profissionais[idx].id || profissionais[idx].profissionalId,
+            dataInicio: undefined,
+            dataFim: undefined,
+          });
+        }
+      }
       // O MockLLM não tem acesso aos profissionais da conversa anterior
       // Retorna uma resposta pedindo para o usuário especificar
       return {
@@ -254,14 +293,44 @@ class MockLLM {
 
     // Se o usuário está confirmando agendamento
     if (lower.includes('confirmo') || lower.includes('sim, quero agendar') || lower.includes('quero agendar') || lower.includes('agendar este')) {
-      // Extrair dados do agendamento do contexto (simplificado)
-      const dataHoraMatch = content.match(/\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}/);
-      const psicologoIdMatch = content.match(/psicologo[^0-9]*(\d+)/i) || content.match(/id[^0-9]*(\d+)/i);
-      if (dataHoraMatch && psicologoIdMatch) {
+      // 1. Tentar extrair ID explícito: "ID 5" ou "profissional ID 5"
+      const explicitIdMatch = content.match(/(?:profissional\s+)?ID\s+(\d+)/i);
+      let psicologoId = null;
+      let dataHoraISO = null;
+
+      if (explicitIdMatch) {
+        psicologoId = parseInt(explicitIdMatch[1]);
+        // Extrair data/hora da parte ANTES de "com profissional"
+        // Formato esperado: "quero agendar para {naturalText} com profissional ID X (Nome)"
+        const antesDoProfissional = content.split(/\s+com\s+profissional\s+ID\s+\d+/i)[0];
+        dataHoraISO = parseNaturalDateTime(antesDoProfissional.replace('quero agendar para', '').replace('confirmo', '').replace('sim', '').trim());
+      } else {
+        // 2. Tentar extrair nome do profissional: "quero agendar para terça às 14h com Dr. Felipe Lima"
+        // Não matchar "profissional ID" - apenas nomes com título (Dr., Dra.)
+        const comNomeMatch = content.match(/quero\s+agendar\s+para\s+.+\s+com\s+(?:dr\.?\s+|dra\.?\s+)[^.!?]+/i);
+
+        if (comNomeMatch) {
+          // Extrair apenas o nome do profissional (após "com ")
+          const profissionalNome = comNomeMatch[0].split(/\s+com\s+/i)[1].trim();
+          // Buscar ID do profissional no histórico
+          psicologoId = this.findProfissionalIdByName(messages, profissionalNome);
+          // Parsear data/hora do texto antes de "com"
+          const antesDoCom = content.split(/\s+com\s+/i)[0];
+          dataHoraISO = parseNaturalDateTime(antesDoCom.replace('quero agendar para', '').trim());
+        } else {
+          // Fallback: extrair ID direto (psicologo/id) e data ISO
+          const dataHoraMatch = content.match(/\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}/);
+          const psicologoIdMatch = content.match(/psicologo[^0-9]*(\d+)/i) || content.match(/id[^0-9]*(\d+)/i);
+          if (dataHoraMatch) dataHoraISO = dataHoraMatch[0];
+          if (psicologoIdMatch) psicologoId = parseInt(psicologoIdMatch[1]);
+        }
+      }
+
+      if (dataHoraISO && psicologoId) {
         return this.createToolCall('agendar_horario', {
           pacienteId: 1, // Será preenchido pelo agente real
-          psicologoId: parseInt(psicologoIdMatch[1]),
-          dataHora: dataHoraMatch[0],
+          psicologoId,
+          dataHora: dataHoraISO,
           confirmacaoExplicita: true,
         });
       }
@@ -367,6 +436,51 @@ class MockLLM {
     if (!precoStr) return undefined;
     const match = String(precoStr).match(/(\d+)/);
     return match ? parseInt(match[1]) : undefined;
+  }
+
+  /**
+   * Busca profissionais no histórico da conversa (resultado da tool buscar_psicologos)
+   * @param {Array} messages - Histórico de mensagens
+   * @returns {Array|null} Lista de profissionais ou null
+   */
+  getProfissionaisFromHistory(messages) {
+    // Percorre mensagens de trás para frente procurando tool results de buscar_psicologos
+    for (let i = messages.length - 1; i >= 0; i--) {
+      const msg = messages[i];
+      if (msg && msg.role === 'tool' && msg.content) {
+        try {
+          const parsed = JSON.parse(msg.content);
+          if (parsed.psicologos && Array.isArray(parsed.psicologos)) {
+            return parsed.psicologos;
+          }
+        } catch {
+          // Ignorar erros de parse
+        }
+      }
+    }
+    return null;
+  }
+
+  /**
+   * Encontra ID do profissional pelo nome no histórico
+   * @param {Array} messages - Histórico de mensagens
+   * @param {string} nome - Nome do profissional (ex: "Dra. Camila Ferreira")
+   * @returns {number|null} ID do profissional ou null
+   */
+  findProfissionalIdByName(messages, nome) {
+    const profissionais = this.getProfissionaisFromHistory(messages);
+    if (!profissionais) return null;
+
+    // Normalizar nome para comparação (remover títulos como Dra., Dr., etc.)
+    const normalizedInput = nome.toLowerCase().replace(/^(dra?\.?\s+)/i, '').trim();
+
+    for (const prof of profissionais) {
+      const profNome = (prof.nome || '').toLowerCase().replace(/^(dra?\.?\s+)/i, '').trim();
+      if (profNome === normalizedInput || profNome.includes(normalizedInput) || normalizedInput.includes(profNome)) {
+        return prof.id || prof.profissionalId;
+      }
+    }
+    return null;
   }
 
   // Para compatibilidade com RunnableSequence
@@ -681,6 +795,7 @@ export async function runTriageAgent(input) {
       slots: extracted.slots || [],
       agendamento: extracted.agendamento || null,
       proximaPergunta: extracted.proximaPergunta,
+      psicologo: extracted.psicologo || null, // Novo: info do psicólogo selecionado
       conversaId,
     };
   } catch (error) {
@@ -727,6 +842,7 @@ function extractTriagemInfo(content, messages) {
     slots: [],
     agendamento: null,
     proximaPergunta: null,
+    psicologo: null, // Info do psicólogo selecionado (do consultar_horarios)
   };
 
   // Tentar extrair da última tool result
@@ -737,6 +853,7 @@ function extractTriagemInfo(content, messages) {
         const parsed = JSON.parse(msg.content);
         if (parsed.psicologos) result.profissionais = parsed.psicologos;
         if (parsed.slots) result.slots = parsed.slots;
+        if (parsed.psicologo) result.psicologo = parsed.psicologo; // Novo: extrair info do psicólogo
         if (parsed.agendamento) result.agendamento = parsed.agendamento;
         if (parsed.triagem) result.triagem = { ...result.triagem, ...parsed.triagem };
         if (parsed.acao) result.acao = parsed.acao;

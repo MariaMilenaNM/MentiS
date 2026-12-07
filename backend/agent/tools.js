@@ -676,9 +676,4 @@ export const triageAgentTools = [
   agendarHorarioTool,
 ];
 
-export default {
-  buscarPsicologosTool,
-  consultarHorariosTool,
-  agendarHorarioTool,
-  triageAgentTools,
-};
+export { parseNaturalDateTime };

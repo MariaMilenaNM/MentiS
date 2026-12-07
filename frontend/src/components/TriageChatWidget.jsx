@@ -27,6 +27,7 @@ function TriageChatWidget() {
     slots,
     agendamento,
     proximaPergunta,
+    psicologo, // Novo: info do psicólogo selecionado
     messagesEndRef,
     messagesContainerRef,
     sendMessage,
@@ -196,8 +197,6 @@ function TriageChatWidget() {
               onLoginClick={handleLoginClick}
               onNewSearch={handleNewSearch}
               isLoggedIn={isLoggedIn}
-              selectedProfessional={selectedProfessional}
-              setSelectedProfessional={setSelectedProfessional}
               allProfissionais={profissionais}
               allSlots={slots}
               agendamento={agendamento}
@@ -205,6 +204,8 @@ function TriageChatWidget() {
               acao={acao}
               setInputValue={setInputValue}
               handleSubmit={handleSubmit}
+              sendMessage={sendMessage}
+              psicologo={psicologo}
             />
           ))}
 
@@ -345,13 +346,14 @@ function WidgetMessage({
   onLoginClick,
   onNewSearch,
   isLoggedIn,
-  setSelectedProfessional,
   allSlots,
   agendamento,
   proximaPergunta,
   acao,
   setInputValue,
   handleSubmit,
+  sendMessage,
+  psicologo,
 }) {
   const { role, content, timestamp, meta } = message;
   const isUser = role === 'user';
@@ -362,6 +364,7 @@ function WidgetMessage({
   const slots = meta?.slots || allSlots;
   const agendamentoMsg = meta?.agendamento || agendamento;
   const proximaPerguntaMsg = meta?.proximaPergunta || proximaPergunta;
+  const psicologoMsg = meta?.psicologo || psicologo;
 
   const timeStr = new Date(timestamp).toLocaleTimeString('pt-BR', {
     hour: '2-digit',
@@ -401,6 +404,19 @@ function WidgetMessage({
     return 'widget-score-very-low';
   };
 
+  // Handler para seleção de profissional - envia mensagem para o agente
+  const handleProfessionalSelect = useCallback((prof) => {
+    // Envia mensagem para o agente informando qual profissional foi selecionado
+    // Inclui o ID para evitar ambiguidade (mesmo nome, Dr./Dra., etc.)
+    if (sendMessage && prof?.nome) {
+      const profId = prof.id || prof.profissionalId;
+      const msg = profId
+        ? `Quero ver os horários do profissional ID ${profId} (${prof.nome})`
+        : `Quero ver os horários da ${prof.nome}`;
+      sendMessage(msg);
+    }
+  }, [sendMessage]);
+
   // Renderiza cards de profissionais
   const renderProfissionais = (profissionais) => {
     if (!profissionais || profissionais.length === 0) return null;
@@ -422,7 +438,7 @@ function WidgetMessage({
               <button
                 key={prof.id || prof.profissionalId}
                 className="widget-quick-btn"
-                onClick={() => setSelectedProfessional(prof)}
+                onClick={() => handleProfessionalSelect(prof)}
                 aria-label={`Ver detalhes de ${prof.nome} (${idx + 1})`}
               >
                 {idx + 1}
@@ -439,13 +455,13 @@ function WidgetMessage({
               <article
                 key={profData.id || profData.profissionalId}
                 className="widget-match-card"
-                onClick={() => setSelectedProfessional(prof)}
+                onClick={() => handleProfessionalSelect(prof)}
                 role="button"
                 tabIndex={0}
                 onKeyDown={(e) => {
                   if (e.key === 'Enter' || e.key === ' ') {
                     e.preventDefault();
-                    setSelectedProfessional(prof);
+                    handleProfessionalSelect(prof);
                   }
                 }}
                 aria-label={`Ver detalhes de ${profData.nome}`}
@@ -569,8 +585,12 @@ function WidgetMessage({
                       className="widget-slot-btn"
                       onClick={() => {
                         // Preencher input com linguagem natural para confirmação
+                        // Inclui o ID explícito do profissional para evitar ambiguidade no LLM
                         const naturalText = formatSlotNatural(slot);
-                        setInputValue(`quero agendar para ${naturalText}`);
+                        const profId = psicologoMsg?.id;
+                        const profNome = psicologoMsg?.nome || '';
+                        const profInfo = profId ? ` com profissional ID ${profId}${profNome ? ` (${profNome})` : ''}` : (profNome ? ` com ${profNome}` : '');
+                        setInputValue(`quero agendar para ${naturalText}${profInfo}`);
                       }}
                     >
                       {slot.hora}
@@ -652,8 +672,12 @@ function WidgetMessage({
   };
 
   // Detecta se o agente está pedindo confirmação de agendamento
+  // NÃO mostra botões se já houve agendamento confirmado
+  const isAgendamentoConfirmado = agendamentoMsg || content.toLowerCase().includes('agendamento confirmado') || content.toLowerCase().includes('✅ agendamento confirmado');
+
   const isAskingConfirmation =
     !isUser &&
+    !isAgendamentoConfirmado &&
     (content.toLowerCase().includes('confirma') ||
       content.toLowerCase().includes('confirmar') ||
       content.toLowerCase().includes('confirmo') ||

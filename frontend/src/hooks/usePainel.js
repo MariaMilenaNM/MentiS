@@ -103,7 +103,9 @@ export function usePainel() {
   const carregarProfissionais = useCallback(async () => {
     try {
       const profissionais = await getProfissionais(filtrosDebounced);
-      setTodosProfissionais(profissionais || []);
+      // Excluir o assistente de triagem do sistema da listagem
+      const filtrados = (profissionais || []).filter((p) => p.nome !== 'Assistente de Triagem MentiS');
+      setTodosProfissionais(filtrados);
       setPaginaAtual(1); // Reset para primeira página ao filtrar
     } catch (error) {
       console.error('Erro ao carregar profissionais:', error);

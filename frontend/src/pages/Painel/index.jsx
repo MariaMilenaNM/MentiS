@@ -465,23 +465,23 @@ export default function Painel() {
         {/* Modal de Agendamento */}
         {agendandoProfissionalId && profissionalAgendando && (
           <div
-            className="modal-overlay"
+            className="painel-modal-overlay"
             role="dialog"
             aria-modal="true"
             aria-labelledby="modal-agendamento-titulo"
           >
-            <div className="modal-container">
-              <div className="modal-header">
+            <div className="painel-modal-container">
+              <div className="painel-modal-header">
                 <h2 id="modal-agendamento-titulo">Agendar com {profissionalAgendando.nome}</h2>
                 <button
-                  className="modal-close"
+                  className="painel-modal-close"
                   onClick={fecharAgendamento}
                   aria-label="Fechar modal de agendamento"
                 >
                   ×
                 </button>
               </div>
-              <form onSubmit={handleAgendamentoSubmit} className="modal-body">
+              <form onSubmit={handleAgendamentoSubmit} className="painel-modal-body">
                 {agendamentoSucesso && (
                   <div className="sucesso-mensagem" role="status" aria-live="polite">
                     {agendamentoSucesso}
@@ -493,7 +493,7 @@ export default function Painel() {
                   </div>
                 )}
 
-                <div className="modal-info">
+                <div className="painel-modal-info">
                   <p>
                     <strong>Profissional:</strong> {profissionalAgendando.nome}
                   </p>
@@ -509,20 +509,20 @@ export default function Painel() {
                 </div>
 
                 {agendamentoCarregando ? (
-                  <div className="campo-modal">
+                  <div className="painel-campo-modal">
                     <p style={{ textAlign: 'center', color: '#6b7280', padding: '20px' }}>
                       Carregando horários disponíveis...
                     </p>
                   </div>
                 ) : horariosDisponiveis.length === 0 ? (
-                  <div className="campo-modal">
+                  <div className="painel-campo-modal">
                     <p style={{ textAlign: 'center', color: '#c6322d', padding: '20px' }}>
                       Nenhum horário disponível para este profissional nos próximos 30 dias.
                     </p>
                   </div>
                 ) : (
                   <>
-                    <div className="campo-modal">
+                    <div className="painel-campo-modal">
                       <label htmlFor="agendamentoData">Selecione a Data</label>
                       <select
                         id="agendamentoData"
@@ -547,7 +547,7 @@ export default function Painel() {
                     </div>
 
                     {agendamentoData && horariosDoDia.length > 0 && (
-                      <div className="campo-modal">
+                      <div className="painel-campo-modal">
                         <label>Selecione o Horário</label>
                         <div
                           className="horarios-grid"
@@ -586,7 +586,7 @@ export default function Painel() {
                     {agendamentoData &&
                       horariosDoDia.length === 0 &&
                       datasDisponiveis.length > 0 && (
-                        <div className="campo-modal">
+                        <div className="painel-campo-modal">
                           <p
                             style={{
                               color: '#6b7280',
@@ -602,7 +602,7 @@ export default function Painel() {
                   </>
                 )}
 
-                <div className="campo-modal">
+                <div className="painel-campo-modal">
                   <label htmlFor="agendamentoObservacoes">Observações (opcional)</label>
                   <textarea
                     id="agendamentoObservacoes"
@@ -615,10 +615,10 @@ export default function Painel() {
                   />
                 </div>
 
-                <div className="modal-actions">
+                <div className="painel-modal-actions">
                   <button
                     type="button"
-                    className="btn-cancelar-modal"
+                    className="painel-btn-cancelar-modal"
                     onClick={fecharAgendamento}
                     disabled={agendamentoCarregando}
                   >
@@ -626,7 +626,7 @@ export default function Painel() {
                   </button>
                   <button
                     type="submit"
-                    className="btn-confirmar-modal"
+                    className="painel-btn-confirmar-modal"
                     disabled={agendamentoCarregando || !agendamentoData || !agendamentoHora}
                   >
                     {agendamentoCarregando ? 'Agendando...' : 'Confirmar Agendamento'}
@@ -641,23 +641,23 @@ export default function Painel() {
       {/* Modal Minha Agenda */}
       {minhaAgendaAberta && (
         <div
-          className="modal-overlay"
+          className="painel-modal-overlay"
           role="dialog"
           aria-modal="true"
           aria-labelledby="minha-agenda-titulo"
         >
-          <div className="modal-container modal-container-large">
-            <div className="modal-header">
+          <div className="painel-modal-container painel-modal-container-large">
+            <div className="painel-modal-header">
               <h2 id="minha-agenda-titulo">Minha Agenda</h2>
               <button
-                className="modal-close"
+                className="painel-modal-close"
                 onClick={fecharMinhaAgenda}
                 aria-label="Fechar minha agenda"
               >
                 ×
               </button>
             </div>
-            <div className="modal-body minha-agenda-body">
+            <div className="painel-modal-body painel-minha-agenda-body">
               {agendamentosCarregando ? (
                 <div className="agendamentos-loading">
                   <p style={{ textAlign: 'center', color: '#6b7280', padding: '40px' }}>

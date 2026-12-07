@@ -31,6 +31,7 @@ export function useTriageAgentChat() {
   const [slots, setSlots] = useState([]);
   const [agendamento, setAgendamento] = useState(null);
   const [proximaPergunta, setProximaPergunta] = useState(null);
+  const [psicologo, setPsicologo] = useState(null); // Novo: info do psicólogo selecionado (nome, id, crp)
   const messagesEndRef = useRef(null);
   const messagesContainerRef = useRef(null);
   const isInitialized = useRef(false);
@@ -269,6 +270,9 @@ export function useTriageAgentChat() {
         if (result.proximaPergunta) {
           setProximaPergunta(result.proximaPergunta);
         }
+        if (result.psicologo) {
+          setPsicologo(result.psicologo);
+        }
 
         // Adiciona resposta do assistente
         const assistantMessage = {
@@ -284,6 +288,7 @@ export function useTriageAgentChat() {
             slots: result.slots,
             agendamento: result.agendamento,
             proximaPergunta: result.proximaPergunta,
+            psicologo: result.psicologo, // Novo: info do psicólogo selecionado
           },
         };
         setMessages((prev) => [...prev, assistantMessage]);
@@ -332,6 +337,7 @@ export function useTriageAgentChat() {
     slots,
     agendamento,
     proximaPergunta,
+    psicologo, // Novo: info do psicólogo selecionado
 
     // Refs
     messagesEndRef,
