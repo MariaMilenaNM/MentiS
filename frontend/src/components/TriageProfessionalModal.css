@@ -6,15 +6,15 @@
   left: 0;
   right: 0;
   bottom: 0;
-  background: rgba(10, 11, 38, 0.15);
-  backdrop-filter: blur(3px);
-  -webkit-backdrop-filter: blur(3px);
+  background: rgba(10, 11, 38, 0.4);
   display: flex;
   align-items: center;
   justify-content: center;
   z-index: 1000;
   padding: 20px;
-  animation: fadeIn 0.2s ease-out;
+  opacity: 0;
+  animation: fadeIn 0.15s ease-out forwards;
+  will-change: opacity;
 }
 
 @keyframes fadeIn {
@@ -32,13 +32,16 @@
   display: flex;
   flex-direction: column;
   box-shadow: 0 20px 60px rgba(0, 0, 0, 0.2);
-  animation: slideUp 0.3s ease-out;
+  opacity: 0;
+  transform: translateY(10px);
+  animation: slideUp 0.2s ease-out forwards;
+  will-change: transform, opacity;
 }
 
 @keyframes slideUp {
   from {
     opacity: 0;
-    transform: translateY(20px);
+    transform: translateY(10px);
   }
   to {
     opacity: 1;
@@ -112,7 +115,6 @@
   justify-content: center;
   cursor: pointer;
   color: #6b7280;
-  transition: all 0.2s ease;
 }
 
 .modal-close:hover {
@@ -136,7 +138,6 @@
   font-weight: 600;
   color: #6b7280;
   cursor: pointer;
-  transition: all 0.2s ease;
   position: relative;
 }
 
@@ -150,7 +151,6 @@
   background: var(--primary-color, #2563eb);
   border-radius: 3px 3px 0 0;
   transform: translateX(-50%);
-  transition: width 0.2s ease;
 }
 
 .modal-tab:hover {
@@ -374,13 +374,10 @@
   font-size: 0.95rem;
   font-weight: 600;
   cursor: pointer;
-  transition: all 0.2s ease;
 }
 
 .btn-ver-horarios:hover:not(:disabled) {
   background: #1d4ed8;
-  transform: translateY(-1px);
-  box-shadow: 0 4px 12px rgba(37, 99, 235, 0.3);
 }
 
 .btn-ver-horarios:disabled {
@@ -430,7 +427,6 @@
   font-size: 0.9rem;
   font-weight: 600;
   cursor: pointer;
-  transition: all 0.2s ease;
 }
 
 .btn-login-modal:hover {
@@ -454,7 +450,6 @@
   font-size: 0.9rem;
   font-weight: 600;
   cursor: pointer;
-  transition: all 0.2s ease;
 }
 
 .btn-secondary:hover {
@@ -525,7 +520,6 @@
   font-size: 0.9rem;
   font-weight: 600;
   cursor: pointer;
-  transition: all 0.2s ease;
 }
 
 .btn-recarregar:hover {
@@ -577,7 +571,6 @@
   font-weight: 500;
   color: #374151;
   cursor: pointer;
-  transition: all 0.2s ease;
   min-height: 44px;
 }
 
@@ -585,8 +578,6 @@
   border-color: var(--primary-color, #2563eb);
   background: #f0f4ff;
   color: var(--primary-color, #2563eb);
-  transform: translateY(-1px);
-  box-shadow: 0 2px 8px rgba(37, 99, 235, 0.15);
 }
 
 .slot-button.selected {
@@ -660,7 +651,6 @@
   font-size: 0.85rem;
   font-weight: 600;
   cursor: pointer;
-  transition: all 0.2s ease;
 }
 
 .btn-cancel {
