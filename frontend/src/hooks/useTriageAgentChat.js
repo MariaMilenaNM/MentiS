@@ -9,7 +9,7 @@ import {
   sendTriageAgentMessage,
   getTriageAgentHistory,
 } from '../services/triageAgentService.js';
-import { getToken, getPacienteLogado, logout } from '../services/crudPaciente.js';
+import { getToken, getPacienteLogado } from '../services/crudPaciente.js';
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://127.0.0.1:5000';
 
@@ -36,76 +36,55 @@ export function useTriageAgentChat() {
   const isInitialized = useRef(false);
   const resetInProgress = useRef(false);
 
-  // Verifica status de login
-  const checkLoginStatus = useCallback(() => {
-    const token = getToken();
-    const paciente = getPacienteLogado();
-    const loggedIn = !!token && !!paciente;
-    setIsLoggedIn(loggedIn);
-    setPacienteLogado(paciente);
-    return loggedIn;
+  // Refs para armazenar valores anteriores e evitar atualizações desnecessárias
+  const prevTokenRef = useRef(null);
+  const prevPacienteRef = useRef(null);
+
+  // Função auxiliar para adicionar mensagem inicial
+  const addInitialMessage = useCallback(() => {
+    const initialMsg = {
+      id: `msg_${Date.now()}`,
+      role: 'assistant',
+      content:
+        'Olá! Sou o assistente de triagem da MentiS. Para te ajudar a encontrar o psicólogo ideal, me conte: o que te traz à terapia hoje? (ex: ansiedade, depressão, problemas de relacionamento, trauma, carreira, autoconhecimento, etc.)',
+      timestamp: new Date().toISOString(),
+    };
+    setMessages([initialMsg]);
+    setAcao('inicio');
+    setTriagem({ motivacao: null, modalidade: null, preco: null, urgencia: null });
   }, []);
 
-  // Verifica status de login na inicialização
-  useEffect(() => {
-    checkLoginStatus();
-  }, [checkLoginStatus]);
+  // Função para carregar histórico
+  const loadHistory = useCallback(
+    async (conversaId) => {
+      try {
+        const result = await getTriageAgentHistory(conversaId);
+        const history = result.history || [];
 
-  // Monitora mudanças no localStorage (logout em outra aba ou mesma aba)
-  useEffect(() => {
-    const handleStorageChange = (e) => {
-      if (e.key === 'token' || e.key === 'pacienteLogado') {
-        checkLoginStatus();
+        if (history.length > 0) {
+          const formattedMessages = history.map((msg, index) => ({
+            id: `hist_${index}`,
+            role: msg.role === 'human' ? 'user' : 'assistant',
+            content: msg.content,
+            timestamp: new Date().toISOString(),
+          }));
+          setMessages(formattedMessages);
+        } else {
+          addInitialMessage();
+        }
+      } catch (err) {
+        console.error('Erro ao carregar histórico:', err);
+        addInitialMessage();
       }
-    };
+    },
+    [addInitialMessage]
+  );
 
-    // Também verifica periodicamente (para logout na mesma aba)
-    const interval = setInterval(() => {
-      checkLoginStatus();
-    }, 2000);
-
-    window.addEventListener('storage', handleStorageChange);
-    return () => {
-      window.removeEventListener('storage', handleStorageChange);
-      clearInterval(interval);
-    };
-  }, [checkLoginStatus]);
-
-  // Auto-scroll
-  const scrollToBottom = useCallback(() => {
-    if (messagesEndRef.current) {
-      messagesEndRef.current.scrollIntoView({ behavior: 'smooth' });
-    }
-  }, []);
-
-  useEffect(() => {
-    scrollToBottom();
-  }, [messages, scrollToBottom]);
-
-  // Inicializa agente na primeira vez
-  useEffect(() => {
-    if (!isInitialized.current && isLoggedIn) {
-      isInitialized.current = true;
-      initializeAgent();
-    }
-  }, [isLoggedIn]);
-
-  // Reseta quando login muda
-  useEffect(() => {
-    if (!isLoggedIn) {
-      isInitialized.current = false;
-      // Use a wrapper to properly handle async resetChat
-      const performReset = async () => {
-        await resetChat();
-      };
-      performReset();
-    }
-  }, [isLoggedIn, resetChat]);
-
-  async function initializeAgent() {
+  // Inicializa agente
+  const initializeAgent = useCallback(async () => {
     // Aguardar qualquer reset em andamento completar
     while (resetInProgress.current) {
-      await new Promise(resolve => setTimeout(resolve, 50));
+      await new Promise((resolve) => setTimeout(resolve, 50));
     }
 
     try {
@@ -129,44 +108,10 @@ export function useTriageAgentChat() {
       setError('Erro ao conectar com assistente. Tente recarregar a página.');
       addInitialMessage(); // Fallback para UX
     }
-  }
+  }, [loadHistory, addInitialMessage]);
 
-  async function loadHistory(conversaId) {
-    try {
-      const result = await getTriageAgentHistory(conversaId);
-      const history = result.history || [];
-
-      if (history.length > 0) {
-        const formattedMessages = history.map((msg, index) => ({
-          id: `hist_${index}`,
-          role: msg.role === 'human' ? 'user' : 'assistant',
-          content: msg.content,
-          timestamp: new Date().toISOString(), // O backend não retorna timestamp, usar atual
-        }));
-        setMessages(formattedMessages);
-      } else {
-        addInitialMessage();
-      }
-    } catch (err) {
-      console.error('Erro ao carregar histórico:', err);
-      addInitialMessage();
-    }
-  }
-
-  function addInitialMessage() {
-    const initialMsg = {
-      id: `msg_${Date.now()}`,
-      role: 'assistant',
-      content:
-        'Olá! Sou o assistente de triagem da MentiS. Para te ajudar a encontrar o psicólogo ideal, me conte: o que te traz à terapia hoje? (ex: ansiedade, depressão, problemas de relacionamento, trauma, carreira, autoconhecimento, etc.)',
-      timestamp: new Date().toISOString(),
-    };
-    setMessages([initialMsg]);
-    setAcao('inicio');
-    setTriagem({ motivacao: null, modalidade: null, preco: null, urgencia: null });
-  }
-
-  async function resetChat() {
+  // Reseta chat
+  const resetChat = useCallback(async () => {
     resetInProgress.current = true;
     try {
       // Limpar histórico no backend se logado e tem conversaId
@@ -198,7 +143,80 @@ export function useTriageAgentChat() {
     setProximaPergunta(null);
     setError(null);
     isInitialized.current = false;
-  }
+  }, [isLoggedIn, conversaId]);
+
+  // Verifica status de login - só atualiza estado se valor realmente mudou
+  const checkLoginStatus = useCallback(() => {
+    const token = getToken();
+    const paciente = getPacienteLogado();
+    const loggedIn = !!token && !!paciente;
+
+    // Só atualiza se o token mudou
+    if (token !== prevTokenRef.current) {
+      prevTokenRef.current = token;
+      setIsLoggedIn(loggedIn);
+    }
+
+    // Só atualiza se o paciente mudou (comparação profunda simples)
+    const pacienteStr = JSON.stringify(paciente);
+    if (pacienteStr !== prevPacienteRef.current) {
+      prevPacienteRef.current = pacienteStr;
+      setPacienteLogado(paciente);
+    }
+
+    return loggedIn;
+  }, []);
+
+  // Verifica status de login na inicialização
+  useEffect(() => {
+    checkLoginStatus();
+  }, [checkLoginStatus]);
+
+  // Monitora mudanças no localStorage (apenas cross-tab via storage event)
+  // Removido setInterval que causava loop infinito (getPacienteLogado retorna nova referência a cada chamada)
+  useEffect(() => {
+    const handleStorageChange = (e) => {
+      if (e.key === 'token' || e.key === 'pacienteLogado' || e.key === 'perfilLogado') {
+        checkLoginStatus();
+      }
+    };
+
+    window.addEventListener('storage', handleStorageChange);
+    return () => {
+      window.removeEventListener('storage', handleStorageChange);
+    };
+  }, [checkLoginStatus]);
+
+  // Auto-scroll
+  const scrollToBottom = useCallback(() => {
+    if (messagesEndRef.current) {
+      messagesEndRef.current.scrollIntoView({ behavior: 'smooth' });
+    }
+  }, []);
+
+  useEffect(() => {
+    scrollToBottom();
+  }, [messages, scrollToBottom]);
+
+  // Inicializa agente na primeira vez
+  useEffect(() => {
+    if (!isInitialized.current && isLoggedIn) {
+      isInitialized.current = true;
+      initializeAgent();
+    }
+  }, [isLoggedIn, initializeAgent]);
+
+  // Reseta quando login muda
+  useEffect(() => {
+    if (!isLoggedIn) {
+      isInitialized.current = false;
+      // Use a wrapper to properly handle async resetChat
+      const performReset = async () => {
+        await resetChat();
+      };
+      performReset();
+    }
+  }, [isLoggedIn, resetChat]);
 
   const sendMessage = useCallback(
     async (content) => {
@@ -292,7 +310,7 @@ export function useTriageAgentChat() {
     if (isLoggedIn) {
       initializeAgent();
     }
-  }, [isLoggedIn]);
+  }, [isLoggedIn, resetChat, initializeAgent]);
 
   const clearError = useCallback(() => {
     setError(null);
