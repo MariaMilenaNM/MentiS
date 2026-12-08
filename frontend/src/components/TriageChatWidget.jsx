@@ -359,12 +359,14 @@ function WidgetMessage({
   const isUser = role === 'user';
 
   // Usar meta da mensagem se disponível, senão fallback para props
+  // Para psicologo, priorizar o estado do hook (atualizado a cada resposta do agente)
+  // pois a meta da mensagem pode ter info desatualizada
   const matches = meta?.profissionais || message.matches;
   const action = meta?.acao || message.action || acao;
   const slots = meta?.slots || allSlots;
   const agendamentoMsg = meta?.agendamento || agendamento;
   const proximaPerguntaMsg = meta?.proximaPergunta || proximaPergunta;
-  const psicologoMsg = meta?.psicologo || psicologo;
+  const psicologoMsg = psicologo || meta?.psicologo;
 
   const timeStr = new Date(timestamp).toLocaleTimeString('pt-BR', {
     hour: '2-digit',
