@@ -232,8 +232,12 @@ class MockLLM {
     // Decidir qual tool chamar baseado no contexto
     // Se o usuário está pedindo horários de um psicólogo específico
     if (lower.includes('horário') || lower.includes('horario') || lower.includes('agenda') || lower.includes('disponível')) {
-      // 1. Tentar extrair ID explícito: "ID 5 (Dr. Felipe Lima)" ou "psicologo 5" ou "id 5"
-      const explicitIdMatch = content.match(/(?:profissional\s+)?ID\s+(\d+)/i) ||
+      // 1. Tentar extrair ID explícito: múltiplos formatos suportados
+      // Formato novo: "[PROFISSIONAL_ID: 16] PROFISSIONAL: Nome | ..."
+      // Formato anterior: "profissional ID 16 (Nome)"
+      // Formato genérico: "ID 16", "psicologo 16", "id 16"
+      const explicitIdMatch = content.match(/\[PROFISSIONAL_ID:\s*(\d+)\]/i) ||
+                              content.match(/(?:profissional\s+)?ID\s+(\d+)/i) ||
                               content.match(/psicologo[^0-9]*(\d+)/i) ||
                               content.match(/id[^0-9]*(\d+)/i);
       if (explicitIdMatch) {
@@ -293,16 +297,25 @@ class MockLLM {
 
     // Se o usuário está confirmando agendamento
     if (lower.includes('confirmo') || lower.includes('sim, quero agendar') || lower.includes('quero agendar') || lower.includes('agendar este')) {
-      // 1. Tentar extrair ID explícito: "ID 5" ou "profissional ID 5"
-      const explicitIdMatch = content.match(/(?:profissional\s+)?ID\s+(\d+)/i);
+      // 1. Tentar extrair ID explícito: múltiplos formatos suportados
+      // Formato novo: "[PROFISSIONAL_ID: 16] PROFISSIONAL: Nome | quero agendar para ... com profissional ID 16 (Nome)"
+      // Formato anterior: "quero agendar para ... com profissional ID 16 (Nome)"
+      // Formato genérico: "ID 16" ou "profissional ID 16"
+      const explicitIdMatch = content.match(/\[PROFISSIONAL_ID:\s*(\d+)\]/i) ||
+                              content.match(/(?:profissional\s+)?ID\s+(\d+)/i);
       let psicologoId = null;
       let dataHoraISO = null;
 
       if (explicitIdMatch) {
         psicologoId = parseInt(explicitIdMatch[1]);
-        // Extrair data/hora da parte ANTES de "com profissional"
-        // Formato esperado: "quero agendar para {naturalText} com profissional ID X (Nome)"
-        const antesDoProfissional = content.split(/\s+com\s+profissional\s+ID\s+\d+/i)[0];
+        // Extrair data/hora: tentar primeiro o formato novo, depois o anterior
+        let textoParaParse = content;
+        // Remover o bloco [PROFISSIONAL_ID: X] se existir
+        textoParaParse = textoParaParse.replace(/\[PROFISSIONAL_ID:\s*\d+\]\s*/i, '');
+        // Remover "PROFISSIONAL: Nome |" se existir
+        textoParaParse = textoParaParse.replace(/PROFISSIONAL:\s*[^|]+\|\s*/i, '');
+        // Extrair parte antes de "com profissional ID X"
+        const antesDoProfissional = textoParaParse.split(/\s+com\s+profissional\s+ID\s+\d+/i)[0];
         dataHoraISO = parseNaturalDateTime(antesDoProfissional.replace('quero agendar para', '').replace('confirmo', '').replace('sim', '').trim());
       } else {
         // 2. Tentar extrair nome do profissional: "quero agendar para terça às 14h com Dr. Felipe Lima"

@@ -407,11 +407,11 @@ function WidgetMessage({
   // Handler para seleção de profissional - envia mensagem para o agente
   const handleProfessionalSelect = useCallback((prof) => {
     // Envia mensagem para o agente informando qual profissional foi selecionado
-    // Inclui o ID para evitar ambiguidade (mesmo nome, Dr./Dra., etc.)
+    // Formato ultra-explícito para o LLM real (NVIDIA NIM) não confundir IDs
     if (sendMessage && prof?.nome) {
       const profId = prof.id || prof.profissionalId;
       const msg = profId
-        ? `Quero ver os horários do profissional ID ${profId} (${prof.nome})`
+        ? `[PROFISSIONAL_ID: ${profId}] PROFISSIONAL: ${prof.nome} | Quero ver os horários do profissional ID ${profId} (${prof.nome})`
         : `Quero ver os horários da ${prof.nome}`;
       sendMessage(msg);
     }
@@ -585,12 +585,14 @@ function WidgetMessage({
                       className="widget-slot-btn"
                       onClick={() => {
                         // Preencher input com linguagem natural para confirmação
-                        // Inclui o ID explícito do profissional para evitar ambiguidade no LLM
+                        // Formato ultra-explícito para o LLM real (NVIDIA NIM) não confundir IDs
                         const naturalText = formatSlotNatural(slot);
                         const profId = psicologoMsg?.id;
                         const profNome = psicologoMsg?.nome || '';
-                        const profInfo = profId ? ` com profissional ID ${profId}${profNome ? ` (${profNome})` : ''}` : (profNome ? ` com ${profNome}` : '');
-                        setInputValue(`quero agendar para ${naturalText}${profInfo}`);
+                        const profInfo = profId
+                          ? `[PROFISSIONAL_ID: ${profId}] ${profNome ? `PROFISSIONAL: ${profNome}` : ''} | quero agendar para ${naturalText} com profissional ID ${profId}${profNome ? ` (${profNome})` : ''}`
+                          : (profNome ? ` com ${profNome}` : '');
+                        setInputValue(profInfo);
                       }}
                     >
                       {slot.hora}
