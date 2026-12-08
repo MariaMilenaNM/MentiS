@@ -99,6 +99,25 @@ export const psicologoRepository = {
     }
   },
 
+  // Buscar múltiplos psicólogos por nomes (fallback se CRP falhar)
+  findByNames: async (nomes) => {
+    try {
+      if (!nomes || nomes.length === 0) return [];
+      // Busca case-insensitive
+      const where = {
+        OR: nomes.map(nome => ({
+          nome: { equals: nome, mode: 'insensitive' }
+        }))
+      };
+      return await prisma.psicologo.findMany({
+        where,
+        include: { usuario: true },
+      });
+    } catch (error) {
+      throw new Error(`Erro ao buscar psicólogos por nomes: ${error.message}`);
+    }
+  },
+
   create: async (usuarioId, data) => {
     try {
       return await prisma.psicologo.create({

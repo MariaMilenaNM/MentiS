@@ -356,9 +356,16 @@ export const buscarPsicologosTool = tool(
         try {
           // Buscar todos os CRPs dos resultados
           const crps = results.map(r => r.metadata?.crp).filter(Boolean);
+          logger.debug('Verificando IDs via CRP', { crpsEncontrados: crps });
+
           if (crps.length > 0) {
             // Buscar psicólogos no banco por CRP
             const psicologosDb = await psicologoRepository.findByCrps(crps);
+            logger.debug('Psicólogos encontrados no banco por CRP', {
+              crpsBuscados: crps,
+              encontrados: psicologosDb.map(p => ({ crp: p.crp, id: p.id, nome: p.nome }))
+            });
+
             // Criar mapa CRP -> ID do banco
             const crpToId = new Map();
             psicologosDb.forEach(p => crpToId.set(p.crp, p.id));
@@ -367,6 +374,13 @@ export const buscarPsicologosTool = tool(
             verifiedResults = results.map(r => {
               const crp = r.metadata?.crp;
               const dbId = crp && crpToId.has(crp) ? crpToId.get(crp) : r.metadata?.profissionalId;
+              if (crp && !crpToId.has(crp)) {
+                logger.warn('CRP não encontrado no banco, mantendo ID do vector store', {
+                  crp,
+              nomeMeta: r.metadata?.nome,
+              idOriginal: r.metadata?.profissionalId
+            });
+              }
               return {
                 ...r,
                 metadata: {
@@ -376,15 +390,44 @@ export const buscarPsicologosTool = tool(
               };
             });
             logger.debug('IDs de psicólogos verificados/corrigidos via CRP', {
-              original: results.map(r => r.metadata?.profissionalId),
-              corrigido: verifiedResults.map(r => r.metadata?.profissionalId),
+              original: results.map(r => ({ nome: r.metadata?.nome, id: r.metadata?.profissionalId })),
+              corrigido: verifiedResults.map(r => ({ nome: r.metadata?.nome, id: r.metadata?.profissionalId })),
             });
           }
         } catch (verifyError) {
-          logger.warn('Falha ao verificar IDs via CRP, usando IDs do vector store', {
+          logger.error('Erro ao verificar IDs via CRP', {
             error: verifyError.message,
+            stack: verifyError.stack,
           });
-          // Em caso de erro, usar resultados originais
+          // Em caso de erro, tentar fallback por nome
+          try {
+            logger.info('Tentando fallback: verificação por nome');
+            const nomes = results.map(r => r.metadata?.nome).filter(Boolean);
+            if (nomes.length > 0) {
+              const psicologosDb = await psicologoRepository.findByNames(nomes);
+              const nomeToId = new Map();
+              psicologosDb.forEach(p => nomeToId.set(p.nome.toLowerCase(), p.id));
+
+              verifiedResults = results.map(r => {
+                const nome = r.metadata?.nome?.toLowerCase();
+                const dbId = nome && nomeToId.has(nome) ? nomeToId.get(nome) : r.metadata?.profissionalId;
+                return {
+                  ...r,
+                  metadata: {
+                    ...r.metadata,
+                    profissionalId: dbId,
+                  },
+                };
+              });
+              logger.debug('IDs corrigidos via fallback por nome', {
+                corrigido: verifiedResults.map(r => ({ nome: r.metadata?.nome, id: r.metadata?.profissionalId })),
+              });
+            }
+          } catch (fallbackError) {
+            logger.error('Falha no fallback por nome, usando IDs do vector store', {
+              error: fallbackError.message,
+            });
+          }
         }
       }
 
