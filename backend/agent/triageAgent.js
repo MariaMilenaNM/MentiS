@@ -298,12 +298,19 @@ class MockLLM {
     // Se o usuário está confirmando agendamento
     if (lower.includes('confirmo') || lower.includes('sim, quero agendar') || lower.includes('quero agendar') || lower.includes('agendar este')) {
       // 1. Tentar extrair ID explícito: múltiplos formatos suportados
-      // Formato novo: "[PROFISSIONAL_ID: 16] PROFISSIONAL: Nome | quero agendar para ... com profissional ID 16 (Nome)"
+      // Formato novo: "[PROFISSIONAL_ID: 16] PROFISSIONAL: Nome CRP: XXXXXX | quero agendar para ... com profissional ID 16 (Nome CRP: XXXXXX)"
       // Formato anterior: "quero agendar para ... com profissional ID 16 (Nome)"
       // Formato genérico: "ID 16" ou "profissional ID 16"
       const explicitIdMatch = content.match(/\[PROFISSIONAL_ID:\s*(\d+)\]/i) ||
                               content.match(/(?:profissional\s+)?ID\s+(\d+)/i);
+      // Extrair CRP se presente no formato: "CRP: XXXXXX"
+      const crpMatch = content.match(/CRP:\s*([A-Z0-9\/\-]+)/i);
+      // Extrair nome do profissional se presente: "PROFISSIONAL: Nome"
+      const nomeMatch = content.match(/PROFISSIONAL:\s*([^|]+)(?:\||\s+CRP:)/i) || content.match(/PROFISSIONAL:\s*([^|]+)\|/i) || content.match(/PROFISSIONAL:\s*([^|]+)/i);
+
       let psicologoId = null;
+      let psicologoCRP = crpMatch ? crpMatch[1].trim() : null;
+      let psicologoNome = nomeMatch ? nomeMatch[1].trim() : null;
       let dataHoraISO = null;
 
       if (explicitIdMatch) {
@@ -327,6 +334,7 @@ class MockLLM {
           const profissionalNome = comNomeMatch[0].split(/\s+com\s+/i)[1].trim();
           // Buscar ID do profissional no histórico
           psicologoId = this.findProfissionalIdByName(messages, profissionalNome);
+          psicologoNome = profissionalNome;
           // Parsear data/hora do texto antes de "com"
           const antesDoCom = content.split(/\s+com\s+/i)[0];
           dataHoraISO = parseNaturalDateTime(antesDoCom.replace('quero agendar para', '').trim());
@@ -339,10 +347,14 @@ class MockLLM {
         }
       }
 
-      if (dataHoraISO && psicologoId) {
+      // Se temos data/hora e algum identificador do psicólogo (ID, CRP ou nome), chamar a tool
+      // A tool agora resolve o ID internamente se necessário
+      if (dataHoraISO && (psicologoId || psicologoCRP || psicologoNome)) {
         return this.createToolCall('agendar_horario', {
           pacienteId: 1, // Será preenchido pelo agente real
-          psicologoId,
+          psicologoId: psicologoId || undefined,
+          psicologoCRP: psicologoCRP || undefined,
+          psicologoNome: psicologoNome || undefined,
           dataHora: dataHoraISO,
           confirmacaoExplicita: true,
         });

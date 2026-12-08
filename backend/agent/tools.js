@@ -43,9 +43,12 @@ const ConsultarHorariosSchema = z.object({
 });
 
 // Schema para agendar horário - aceita dataHora em formato flexível
+// Agora aceita psicologoId OU psicologoNome/psicologoCRP para resolver ID corretamente
 const AgendarHorarioSchema = z.object({
   pacienteId: z.number().describe('ID do paciente'),
-  psicologoId: z.number().describe('ID do psicólogo'),
+  psicologoId: z.number().optional().describe('ID do psicólogo (opcional se psicologoNome ou psicologoCRP fornecido)'),
+  psicologoNome: z.string().optional().describe('Nome do psicólogo (usado para buscar ID se psicologoId não fornecido)'),
+  psicologoCRP: z.string().optional().describe('CRP do psicólogo (usado para buscar ID se psicologoId não fornecido)'),
   dataHora: z.string().describe('Data e hora (ex: "2026-11-23T14:00:00.000Z", "2026-11-23 14:00", "terça às 14h", "amanhã 10h")'),
   horarioId: z.number().optional().describe('ID do horário recorrente (opcional)'),
   duracaoMin: z.number().default(50).describe('Duração em minutos (padrão: 50)'),
@@ -632,8 +635,41 @@ export const agendarHorarioTool = tool(
         });
       }
 
+      // Resolver ID do psicólogo: CRP é a fonte da verdade (identificador único)
+      // Se CRP fornecido, busca por CRP e sobrescreve qualquer ID fornecido
+      // Se não há CRP mas há nome, busca por nome e sobrescreve
+      // Se nem CRP nem nome, usa o ID fornecido (se houver)
+      let psicologoId = input.psicologoId;
+
+      if (input.psicologoCRP) {
+        logger.debug('Buscando psicólogo por CRP para agendamento (fonte da verdade)', { crp: input.psicologoCRP, idFornecido: input.psicologoId });
+        const psicologoPorCRP = await psicologoRepository.findByCRP(input.psicologoCRP);
+        if (psicologoPorCRP) {
+          psicologoId = psicologoPorCRP.id;
+          logger.info('Psicólogo resolvido via CRP', { crp: input.psicologoCRP, psicologoId, nome: psicologoPorCRP.nome, idOriginal: input.psicologoId });
+        } else {
+          logger.warn('CRP fornecido não encontrado no banco', { crp: input.psicologoCRP });
+        }
+      } else if (input.psicologoNome) {
+        logger.debug('Buscando psicólogo por nome para agendamento', { nome: input.psicologoNome, idFornecido: input.psicologoId });
+        const psicologosPorNome = await psicologoRepository.findByNames([input.psicologoNome]);
+        if (psicologosPorNome && psicologosPorNome.length > 0) {
+          psicologoId = psicologosPorNome[0].id;
+          logger.info('Psicólogo resolvido via nome', { nome: input.psicologoNome, psicologoId, crp: psicologosPorNome[0].crp, idOriginal: input.psicologoId });
+        }
+      }
+
+      if (!psicologoId) {
+        return JSON.stringify({
+          success: false,
+          error: 'Psicólogo não identificado',
+          texto: 'Não foi possível identificar o psicólogo. Forneça o ID, CRP ou nome do profissional.',
+          proximaPergunta: 'Informe o ID, CRP ou nome do psicólogo.',
+        });
+      }
+
       // Buscar dados do psicólogo
-      const psicologo = await psicologoRepository.findById(input.psicologoId);
+      const psicologo = await psicologoRepository.findById(psicologoId);
       if (!psicologo) {
         return JSON.stringify({
           success: false,
@@ -647,7 +683,7 @@ export const agendarHorarioTool = tool(
       // Se horarioId fornecido, verificar
       if (input.horarioId) {
         const horario = await horarioRepository.findById(input.horarioId);
-        if (!horario || horario.psicologoId !== input.psicologoId) {
+        if (!horario || horario.psicologoId !== psicologoId) {
           return JSON.stringify({
             success: false,
             error: 'Horário inválido',
@@ -666,7 +702,7 @@ export const agendarHorarioTool = tool(
       } else {
         // Verificar disponibilidade direta pelo dataHora
         const agendamentos = await agendamentoRepository.findAll({
-          psicologoId: input.psicologoId,
+          psicologoId,
           dataInicio: new Date(dataHora.getTime() - 24 * 60 * 60 * 1000).toISOString(),
           dataFim: new Date(dataHora.getTime() + 24 * 60 * 60 * 1000).toISOString(),
         });
@@ -690,7 +726,7 @@ export const agendarHorarioTool = tool(
       // Criar agendamento
       const agendamento = await agendamentoRepository.create({
         pacienteId: input.pacienteId,
-        psicologoId: input.psicologoId,
+        psicologoId,
         dataHora,
         duracaoMin: input.duracaoMin,
         observacoes: input.observacoes,
@@ -728,7 +764,7 @@ export const agendarHorarioTool = tool(
   },
   {
     name: 'agendar_horario',
-    description: 'Agenda uma sessão com um psicólogo. REQUER confirmação explícita do paciente (confirmacaoExplicita: true). Aceita data/hora em linguagem natural (ex: "terça às 14h", "amanhã 10h", "2026-11-25 14:00"). Use apenas após o paciente confirmar que deseja agendar.',
+    description: 'Agenda uma sessão com um psicólogo. REQUER confirmação explícita do paciente (confirmacaoExplicita: true). Aceita data/hora em linguagem natural (ex: "terça às 14h", "amanhã 10h", "2026-11-25 14:00"). Use apenas após o paciente confirmar que deseja agendar. IMPORTANTE: A mensagem do usuário pode conter o ID, nome e/ou CRP do psicólogo no formato "[PROFISSIONAL_ID: X] PROFISSIONAL: Nome CRP: XXXXXX | ...". Extraia e use os campos psicologoId, psicologoNome e psicologoCRP quando disponíveis para garantir o agendamento com o profissional correto.',
     schema: AgendarHorarioSchema,
   }
 );

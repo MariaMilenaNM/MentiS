@@ -13,6 +13,8 @@ function TriageChatWidget() {
   const [isOpen, setIsOpen] = useState(false);
   const [inputValue, setInputValue] = useState('');
   const [selectedProfessional, setSelectedProfessional] = useState(null);
+  // Estado dedicado para o psicólogo do agendamento (atualizado quando slots são exibidos)
+  const [psicologoParaAgendamento, setPsicologoParaAgendamento] = useState(null);
   const widgetRef = useRef(null);
 
   // Usa o novo hook do agente LangChain
@@ -45,6 +47,18 @@ function TriageChatWidget() {
     document.addEventListener('mousedown', handleClickOutside);
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, [isOpen]);
+
+  // Atualiza psicólogo para agendamento quando uma mensagem com slots chega
+  // Isso garante que a confirmação use o profissional correto mesmo se o hook state estiver desatualizado
+  useEffect(() => {
+    // Procurar a última mensagem do assistente com slots (acao === 'mostrar_horarios')
+    const msgComSlots = [...messages].reverse().find(
+      (m) => m.role === 'assistant' && m.meta?.acao === 'mostrar_horarios' && m.meta?.slots && m.meta?.slots.length > 0
+    );
+    if (msgComSlots?.meta?.psicologo) {
+      setPsicologoParaAgendamento(msgComSlots.meta.psicologo);
+    }
+  }, [messages]);
 
   const toggleWidget = useCallback(() => {
     setIsOpen(!isOpen);
@@ -206,6 +220,7 @@ function TriageChatWidget() {
               handleSubmit={handleSubmit}
               sendMessage={sendMessage}
               psicologo={psicologo}
+              psicologoParaAgendamento={psicologoParaAgendamento}
             />
           ))}
 
@@ -354,19 +369,20 @@ function WidgetMessage({
   handleSubmit,
   sendMessage,
   psicologo,
+  psicologoParaAgendamento,
 }) {
   const { role, content, timestamp, meta } = message;
   const isUser = role === 'user';
 
   // Usar meta da mensagem se disponível, senão fallback para props
-  // Para psicologo, priorizar o estado do hook (atualizado a cada resposta do agente)
-  // pois a meta da mensagem pode ter info desatualizada
+  // Para psicologo, priorizar a meta da mensagem atual (vem do resultado da tool mais recente)
+  // pois o estado do hook pode ter info desatualizada de interações anteriores
   const matches = meta?.profissionais || message.matches;
   const action = meta?.acao || message.action || acao;
   const slots = meta?.slots || allSlots;
   const agendamentoMsg = meta?.agendamento || agendamento;
   const proximaPerguntaMsg = meta?.proximaPergunta || proximaPergunta;
-  const psicologoMsg = psicologo || meta?.psicologo;
+  const psicologoMsg = meta?.psicologo || psicologo;
 
   const timeStr = new Date(timestamp).toLocaleTimeString('pt-BR', {
     hour: '2-digit',
@@ -410,12 +426,23 @@ function WidgetMessage({
   const handleProfessionalSelect = useCallback((prof) => {
     // Envia mensagem para o agente informando qual profissional foi selecionado
     // Formato ultra-explícito para o LLM real (NVIDIA NIM) não confundir IDs
+    // Inclui CRP para resolver ID corretamente no backend
+    // Também atualiza o estado do psicólogo para agendamento imediatamente
     if (sendMessage && prof?.nome) {
       const profId = prof.id || prof.profissionalId;
+      const profCRP = prof.crp || '';
       const msg = profId
-        ? `[PROFISSIONAL_ID: ${profId}] PROFISSIONAL: ${prof.nome} | Quero ver os horários do profissional ID ${profId} (${prof.nome})`
+        ? `[PROFISSIONAL_ID: ${profId}] PROFISSIONAL: ${prof.nome}${profCRP ? ` CRP: ${profCRP}` : ''} | Quero ver os horários do profissional ID ${profId} (${prof.nome}${profCRP ? ` CRP: ${profCRP}` : ''})`
         : `Quero ver os horários da ${prof.nome}`;
       sendMessage(msg);
+      // Atualizar psicólogo para agendamento proativamente
+      if (profId) {
+        setPsicologoParaAgendamento({
+          id: profId,
+          nome: prof.nome,
+          crp: profCRP,
+        });
+      }
     }
   }, [sendMessage]);
 
@@ -588,13 +615,24 @@ function WidgetMessage({
                       onClick={() => {
                         // Preencher input com linguagem natural para confirmação
                         // Formato ultra-explícito para o LLM real (NVIDIA NIM) não confundir IDs
+                        // Inclui CRP para resolver ID corretamente no backend
                         const naturalText = formatSlotNatural(slot);
                         const profId = psicologoMsg?.id;
                         const profNome = psicologoMsg?.nome || '';
+                        const profCRP = psicologoMsg?.crp || '';
+                        const crpPart = profCRP ? ` CRP: ${profCRP}` : '';
                         const profInfo = profId
-                          ? `[PROFISSIONAL_ID: ${profId}] ${profNome ? `PROFISSIONAL: ${profNome}` : ''} | quero agendar para ${naturalText} com profissional ID ${profId}${profNome ? ` (${profNome})` : ''}`
+                          ? `[PROFISSIONAL_ID: ${profId}] PROFISSIONAL: ${profNome}${crpPart} | quero agendar para ${naturalText} com profissional ID ${profId} (${profNome}${crpPart})`
                           : (profNome ? ` com ${profNome}` : '');
                         setInputValue(profInfo);
+                        // Atualizar psicólogo para agendamento ao clicar no slot
+                        if (profId) {
+                          setPsicologoParaAgendamento({
+                            id: profId,
+                            nome: profNome,
+                            crp: profCRP,
+                          });
+                        }
                       }}
                     >
                       {slot.hora}
@@ -717,8 +755,20 @@ function WidgetMessage({
               <button
                 className="widget-btn-confirm"
                 onClick={() => {
+                  // Usar psicólogo do agendamento (estado dedicado) como prioridade,
+                  // fallback para psicologoMsg da mensagem atual
+                  const prof = psicologoParaAgendamento || psicologoMsg;
+                  const profId = prof?.id;
+                  const profNome = prof?.nome || '';
+                  const profCRP = prof?.crp || '';
+                  const crpPart = profCRP ? ` CRP: ${profCRP}` : '';
+                  const profInfo = profId
+                    ? `[PROFISSIONAL_ID: ${profId}] PROFISSIONAL: ${profNome}${crpPart} | `
+                    : '';
                   const confirmText =
-                    slots && slots.length > 0 ? 'Sim, confirmo o agendamento' : 'Sim, confirmo';
+                    slots && slots.length > 0
+                      ? `${profInfo}Sim, confirmo o agendamento`
+                      : `${profInfo}Sim, confirmo`;
                   setInputValue(confirmText);
                   handleSubmit({ preventDefault: () => {} });
                 }}
@@ -727,7 +777,17 @@ function WidgetMessage({
               </button>
               <button
                 className="widget-btn-cancel"
-                onClick={() => setInputValue('Não, quero escolher outro horário')}
+                onClick={() => {
+                  const prof = psicologoParaAgendamento || psicologoMsg;
+                  const profId = prof?.id;
+                  const profNome = prof?.nome || '';
+                  const profCRP = prof?.crp || '';
+                  const crpPart = profCRP ? ` CRP: ${profCRP}` : '';
+                  const profInfo = profId
+                    ? `[PROFISSIONAL_ID: ${profId}] PROFISSIONAL: ${profNome}${crpPart} | `
+                    : '';
+                  setInputValue(`${profInfo}Não, quero escolher outro horário`);
+                }}
               >
                 Escolher outro
               </button>
