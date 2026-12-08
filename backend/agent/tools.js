@@ -349,6 +349,45 @@ export const buscarPsicologosTool = tool(
         minSimilarity: 0.3
       });
 
+      // Verificar e corrigir IDs usando o banco de dados (CRP é único)
+      // O vector store pode ter IDs desatualizados; CRP garante o ID correto do banco
+      let verifiedResults = results;
+      if (results && results.length > 0) {
+        try {
+          // Buscar todos os CRPs dos resultados
+          const crps = results.map(r => r.metadata?.crp).filter(Boolean);
+          if (crps.length > 0) {
+            // Buscar psicólogos no banco por CRP
+            const psicologosDb = await psicologoRepository.findByCrps(crps);
+            // Criar mapa CRP -> ID do banco
+            const crpToId = new Map();
+            psicologosDb.forEach(p => crpToId.set(p.crp, p.id));
+
+            // Substituir IDs dos resultados pelos IDs corretos do banco
+            verifiedResults = results.map(r => {
+              const crp = r.metadata?.crp;
+              const dbId = crp && crpToId.has(crp) ? crpToId.get(crp) : r.metadata?.profissionalId;
+              return {
+                ...r,
+                metadata: {
+                  ...r.metadata,
+                  profissionalId: dbId, // ID corrigido do banco
+                },
+              };
+            });
+            logger.debug('IDs de psicólogos verificados/corrigidos via CRP', {
+              original: results.map(r => r.metadata?.profissionalId),
+              corrigido: verifiedResults.map(r => r.metadata?.profissionalId),
+            });
+          }
+        } catch (verifyError) {
+          logger.warn('Falha ao verificar IDs via CRP, usando IDs do vector store', {
+            error: verifyError.message,
+          });
+          // Em caso de erro, usar resultados originais
+        }
+      }
+
       // Formatar resposta
       const triagem = {
         motivacao: input.motivacao,
@@ -357,7 +396,7 @@ export const buscarPsicologosTool = tool(
         especialidade: input.especialidade,
       };
 
-      const response = formatPsicologosResponse(results, triagem);
+      const response = formatPsicologosResponse(verifiedResults, triagem);
 
       // Retornar JSON stringificado para o agente
       return JSON.stringify({

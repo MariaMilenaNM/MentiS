@@ -86,6 +86,19 @@ export const psicologoRepository = {
     }
   },
 
+  // Buscar múltiplos psicólogos por CRPs (usado para verificação de IDs do vector store)
+  findByCrps: async (crps) => {
+    try {
+      if (!crps || crps.length === 0) return [];
+      return await prisma.psicologo.findMany({
+        where: { crp: { in: crps } },
+        include: { usuario: true },
+      });
+    } catch (error) {
+      throw new Error(`Erro ao buscar psicólogos por CRPs: ${error.message}`);
+    }
+  },
+
   create: async (usuarioId, data) => {
     try {
       return await prisma.psicologo.create({
